@@ -13,28 +13,38 @@ npx expo start
 
 Scan the QR code with **Expo Go**, or press `a` for an Android emulator, `i` for an iOS simulator, or `w` for web.
 
-## What's new in assignment-3
+## What's new in assignment-4
 
-- The **root layout is now a Stack** (`src/app/_layout.tsx`). The Home and Explore tabs moved into **`src/app/(tabs)/`**, with the same native tab navigator in `(tabs)/_layout.tsx`.
-- New **dynamic route `src/app/category/[id].tsx`**: one screen for every category.
-- Home now calls `router.push({ pathname: '/category/[id]', params: { id: category.id } })` instead of showing an Alert.
-- The category screen reads the id with `useLocalSearchParams<{ id: string }>()` and finds the category with `categories.find(item => item.id === id)`.
-- The header title is `category?.name ?? 'Category'`, and the screen shows a "Products coming next" placeholder.
-- An unknown id such as `/category/999` shows **"Category not found"** and a Go back button, without crashing.
-- Explore has a shortcut button to open `/category/999` for the demo.
+- **`src/data/products.ts`** exports the `Product` type and **17 campus products** across the 6 categories (at least 2 each). Every `categoryId` matches a real `Category.id`.
+- **`src/components/ProductCard.tsx`** is a reusable card with props `product: Product` and `onAdd: (product: Product) => void`. It shows the image, the name (max 2 lines), the pack size, the `₹` price and an **ADD** button.
+- The category screen uses `products.filter(product => product.categoryId === id)` and renders the cards with **ScrollView + map** and `key={product.id}` (FlatList comes in A5).
+- **ADD** shows an Alert naming that product and saying the cart is coming soon. There is no cart state, counter or storage.
+- Unknown category ids still show "Category not found".
 
-## Navigation flow
+## TypeScript models
 
-```text
-Root Stack  (src/app/_layout.tsx)
-├── (tabs)  – native tab bar   (src/app/(tabs)/_layout.tsx)
-│   ├── Home     (index.tsx)    ── tap a category ──┐
-│   └── Explore  (explore.tsx)  ── invalid id ──────┤
-│                                                   ▼
-└── category/[id]  – one dynamic screen, pushed on top of the tabs
-        ├── known id    → category name + "Products coming next"
-        └── unknown id  → "Category not found"
+```ts
+// src/data/categories.ts
+export type Category = {
+  id: string;
+  name: string;
+  image: string;
+};
 ```
+
+```ts
+// src/data/products.ts
+export type Product = {
+  id: string;
+  categoryId: string; // must match a Category.id
+  name: string;
+  price: number;      // number in data, "₹" is added in the UI
+  quantity: string;   // pack size, e.g. "Pack of 3"
+  image: string;
+};
+```
+
+`product.categoryId` points to `category.id`. That is why the screen uses `find` for the one category and `filter` for its many products.
 
 ## Folder tree
 
@@ -47,24 +57,26 @@ src/
       index.tsx            Home
       explore.tsx          Explore
     category/
-      [id].tsx             Dynamic category screen
+      [id].tsx             Category screen: filtered ProductCards
   components/
     CategoryCard.tsx
+    ProductCard.tsx
   constants/
     colors.ts
   data/
-    categories.ts
+    categories.ts          6 categories
+    products.ts            17 products
 ```
 
 ## Test scenarios
 
 | # | Steps | Expected result |
 |---|---|---|
-| 1 | Tap each of the 6 category cards | Opens the right category; the header title is the category name |
-| 2 | Explore → "Open an invalid category" | "Category not found" is shown and nothing crashes |
-| 3 | Header back arrow / Android Back / "Go back" | Returns to the previous tab |
-| 4 | Look at the tab bar | Visible on Home and Explore, hidden on the category screen |
-| 5 | Search box and category grid | A1 and A2 features still work |
+| 1 | Open each category | Only that category's products are shown, with the right count |
+| 2 | Check product cards | Image, name (max 2 lines), pack size, ₹ price and ADD are all visible |
+| 3 | Tap **ADD** on different products | Each alert names the product that was tapped |
+| 4 | Open `/category/999` | "Category not found" still works |
+| 5 | Search, grid, tabs, back | A1 to A3 features still work |
 
 ## Milestone history
 
@@ -73,3 +85,4 @@ src/
 | `assignment-1` | Static Home: SafeAreaView, header with a flexDirection row, search TextInput, ScrollView, "Shop by Category" section, StyleSheet |
 | `assignment-2` | Controlled search (`useState`, clear button, "Searching for" preview), `Category` type and data, reusable `CategoryCard`, `map` grid with `flexWrap`, Alert on tap |
 | `assignment-3` | Root Stack + `(tabs)` layout, dynamic `category/[id]` route, `router.push`, `useLocalSearchParams`, `find`, `?.` / `??` title, "Category not found" |
+| `assignment-4` | `Product` type and 17 products, reusable `ProductCard` with a typed `onAdd`, `filter` by `categoryId`, product-specific ADD alert |
