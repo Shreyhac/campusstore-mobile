@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-It is a **browsing app only**: there is no login, backend, cart or checkout. All data is local.
+It is a **browsing app only**: there is no login, backend, cart or checkout. All data comes from local TypeScript arrays.
 
 ## Run it
 
@@ -11,15 +11,67 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with **Expo Go**, or press `a` for an Android emulator, `i` for an iOS simulator, or `w` for web.
+Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emulator, `i` for an iOS simulator, or `w` for web.
 
-## What's new in assignment-4
+| Command | What it does |
+|---|---|
+| `npx expo start` | Start the dev server |
+| `npx tsc --noEmit` | Typecheck |
+| `npx expo lint` | Lint |
 
-- **`src/data/products.ts`** exports the `Product` type and **17 campus products** across the 6 categories (at least 2 each). Every `categoryId` matches a real `Category.id`.
-- **`src/components/ProductCard.tsx`** is a reusable card with props `product: Product` and `onAdd: (product: Product) => void`. It shows the image, the name (max 2 lines), the pack size, the `₹` price and an **ADD** button.
-- The category screen uses `products.filter(product => product.categoryId === id)` and renders the cards with **ScrollView + map** and `key={product.id}` (FlatList comes in A5).
-- **ADD** shows an Alert naming that product and saying the cart is coming soon. There is no cart state, counter or storage.
-- Unknown category ids still show "Category not found".
+## Screenshots
+
+| Home | Search preview | Category products |
+|---|---|---|
+| ![Home](docs/screenshots/01-home.png) | ![Search](docs/screenshots/02-search-preview.png) | ![Products](docs/screenshots/03-category-products.png) |
+
+| ADD alert | Empty category | Invalid category |
+|---|---|---|
+| ![ADD](docs/screenshots/04-add-alert.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
+
+(The grey gear button in the corner belongs to Expo Go's developer tools, not the app.)
+
+## Navigation flow
+
+```text
+Root Stack  (src/app/_layout.tsx)
+├── (tabs)  – native tab bar, no Stack header   (src/app/(tabs)/_layout.tsx)
+│   ├── Home     (index.tsx)    ── tap a category card ──┐
+│   └── Explore  (explore.tsx)  ── "empty" / "invalid" ──┤
+│                                                        ▼
+└── category/[id]  – ONE dynamic screen for every category, pushed on top of the tabs
+        ├── valid id with products  → 2-column FlatList of ProductCards
+        ├── valid id, 0 products    → ListEmptyComponent ("Nothing here yet")
+        └── unknown id (e.g. 999)   → separate "Category not found" view
+```
+
+- Home calls `router.push({ pathname: '/category/[id]', params: { id: category.id } })`.
+- The category screen reads the id with `useLocalSearchParams<{ id: string }>()`.
+- The header title is `category?.name ?? 'Category'`.
+- The header back arrow (or Android Back) returns to the previous tab.
+
+## Folder tree
+
+```text
+src/
+  app/
+    _layout.tsx            Root Stack
+    (tabs)/
+      _layout.tsx          NativeTabs: Home + Explore
+      index.tsx            Home: header, controlled search, category grid
+      explore.tsx          About the app + shortcuts to the special states
+    category/
+      [id].tsx             Dynamic category screen (FlatList + empty/invalid states)
+  components/
+    CategoryCard.tsx       Reusable category card (category + onPress props)
+    ProductCard.tsx        Reusable product card (product + onAdd props)
+  constants/
+    colors.ts              Shared colour palette
+  data/
+    categories.ts          Category type + 7 categories
+    products.ts            Product type + 17 products
+docs/screenshots/          Screenshots used in this README
+```
 
 ## TypeScript models
 
@@ -30,9 +82,7 @@ export type Category = {
   name: string;
   image: string;
 };
-```
 
-```ts
 // src/data/products.ts
 export type Product = {
   id: string;
@@ -44,41 +94,39 @@ export type Product = {
 };
 ```
 
-`product.categoryId` points to `category.id`. That is why the screen uses `find` for the one category and `filter` for its many products.
+**Relationship:** `product.categoryId → category.id`. The category screen uses
+`categories.find(item => item.id === id)` to get **one** category, and
+`products.filter(product => product.categoryId === id)` to get **all** of its products.
 
-## Folder tree
-
-```text
-src/
-  app/
-    _layout.tsx            Root Stack
-    (tabs)/
-      _layout.tsx          Native tabs: Home + Explore
-      index.tsx            Home
-      explore.tsx          Explore
-    category/
-      [id].tsx             Category screen: filtered ProductCards
-  components/
-    CategoryCard.tsx
-    ProductCard.tsx
-  constants/
-    colors.ts
-  data/
-    categories.ts          6 categories
-    products.ts            17 products
-```
+| Category id | Name | Products |
+|---|---|---|
+| `stationery` | Stationery | 3 |
+| `snacks` | Snacks & Drinks | 4 |
+| `bottles` | Bottles & Tiffins | 2 |
+| `room` | Hostel Room | 3 |
+| `tech` | Study Tech | 2 |
+| `sports` | Sports Corner | 3 |
+| `lab` | Lab Supplies | **0** (kept empty to test the empty state) |
 
 ## Test scenarios
 
-| # | Steps | Expected result |
-|---|---|---|
-| 1 | Open each category | Only that category's products are shown, with the right count |
-| 2 | Check product cards | Image, name (max 2 lines), pack size, ₹ price and ADD are all visible |
-| 3 | Tap **ADD** on different products | Each alert names the product that was tapped |
-| 4 | Open `/category/999` | "Category not found" still works |
-| 5 | Search, grid, tabs, back | A1 to A3 features still work |
+| # | Steps | Expected result | Result |
+|---|---|---|---|
+| 1 | Open the app | Home shows header, tagline, location row, search bar, "Shop by Category" and the grid | ✅ |
+| 2 | Type `  pens  ` in search | "Clear" button appears and "Searching for: pens" shows (trimmed). Nothing is filtered | ✅ |
+| 3 | Tap **Clear** | Input is empty, and the preview and Clear button disappear | ✅ |
+| 4 | Tap each category card | Opens `/category/<id>` with the right title and only that category's products | ✅ |
+| 5 | Check product cards | 2 per row: image, name (max 2 lines), pack size, ₹ price, ADD | ✅ |
+| 6 | Tap **ADD** on a product | Alert "Cart coming soon" naming **that** product. No cart state changes | ✅ |
+| 7 | Explore → "Open an empty category" | Lab Supplies opens with "0 items" header and the "Nothing here yet" message | ✅ |
+| 8 | Explore → "Open an invalid category" (`/category/999`) | A different "Category not found" screen, no crash | ✅ |
+| 9 | Press the header back arrow / Android Back / "Go back" | Returns to the previous tab screen | ✅ |
+| 10 | Switch between the Home and Explore tabs | Tabs stay visible on tab screens and are hidden on the category screen (root Stack) | ✅ |
+| 11 | An image URL fails to load (e.g. no internet) | Card shows a placeholder instead of a broken image | ✅ (optional polish; seen when an image host refused a request) |
 
-## Milestone history
+Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
+
+## Milestone summary
 
 | Tag | What was added |
 |---|---|
@@ -86,3 +134,14 @@ src/
 | `assignment-2` | Controlled search (`useState`, clear button, "Searching for" preview), `Category` type and data, reusable `CategoryCard`, `map` grid with `flexWrap`, Alert on tap |
 | `assignment-3` | Root Stack + `(tabs)` layout, dynamic `category/[id]` route, `router.push`, `useLocalSearchParams`, `find`, `?.` / `??` title, "Category not found" |
 | `assignment-4` | `Product` type and 17 products, reusable `ProductCard` with a typed `onAdd`, `filter` by `categoryId`, product-specific ADD alert |
+| `assignment-5` | Two-column `FlatList` (`keyExtractor`, `numColumns`, `columnWrapperStyle`, `ListHeaderComponent`, `ListEmptyComponent`), separate empty and invalid views, safe-area edges, README |
+
+Comments in the code are tagged `A1`–`A5` to show which milestone each part belongs to.
+
+## Image credits
+
+- Most product photos come from the [DummyJSON](https://dummyjson.com) product image CDN.
+- Stationery photos come from Flickr under Creative Commons licences:
+  - "spiral notebook" by theilr (CC BY-SA 2.0)
+  - "Ballpoint pens" by stacyinbody (CC BY 2.0)
+  - "Colored pencils" by Rene Mensen (CC BY 2.0)

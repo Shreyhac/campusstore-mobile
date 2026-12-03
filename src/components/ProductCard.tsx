@@ -53,7 +53,7 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    width: '48%', // two cards per row
+    width: '48%', // two cards per row inside the FlatList's columnWrapperStyle
     backgroundColor: colors.card,
     borderRadius: 14,
     borderWidth: 1,

@@ -38,4 +38,10 @@ export const categories: Category[] = [
     image:
       'https://cdn.dummyjson.com/product-images/sports-accessories/feather-shuttlecock/thumbnail.webp',
   },
+  {
+    // A5: a real category that has NO products yet, used to test the empty state.
+    id: 'lab',
+    name: 'Lab Supplies',
+    image: 'https://cdn.dummyjson.com/product-images/kitchen-accessories/glass/thumbnail.webp',
+  },
 ];

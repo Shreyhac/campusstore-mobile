@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
 import { colors } from '@/constants/colors';
@@ -41,58 +42,71 @@ export default function CategoryScreen() {
       {/* Optional chaining + nullish fallback: use the name if it exists, otherwise 'Category' */}
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
-      {category ? (
-        // A4: ScrollView + map for now (A5 switches this to a FlatList).
-        <ScrollView style={styles.screen} contentContainerStyle={styles.listContent}>
-          <View style={styles.listHeader}>
-            <Text style={styles.categoryName}>{category.name}</Text>
-            <Text style={styles.itemCount}>
-              {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}{' '}
-              available on campus
+      {/* A5: safe-area edges: the Stack header already covers the top, so we only protect the bottom */}
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        {category ? (
+          // A5: FlatList renders the products in two columns.
+          <FlatList
+            data={categoryProducts}
+            renderItem={({ item }) => <ProductCard product={item} onAdd={handleAdd} />}
+            keyExtractor={(item) => item.id}
+            numColumns={2}
+            columnWrapperStyle={styles.row}
+            contentContainerStyle={styles.listContent}
+            ListHeaderComponent={
+              <View style={styles.listHeader}>
+                <Text style={styles.categoryName}>{category.name}</Text>
+                <Text style={styles.itemCount}>
+                  {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}{' '}
+                  available on campus
+                </Text>
+              </View>
+            }
+            ListEmptyComponent={
+              // A valid category that simply has no products yet.
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyTitle}>Nothing here yet</Text>
+                <Text style={styles.emptyText}>
+                  {category.name} is a real category, but it has no products right now. Check back
+                  after the next restock.
+                </Text>
+              </View>
+            }
+          />
+        ) : (
+          // A3/A5: a DIFFERENT view for an id that does not exist, e.g. /category/999.
+          <View style={styles.notFound}>
+            <Text style={styles.notFoundCode}>404</Text>
+            <Text style={styles.notFoundTitle}>Category not found</Text>
+            <Text style={styles.notFoundText}>
+              There is no category with the ID &quot;{id}&quot;. It may have been removed or the
+              link is wrong.
             </Text>
+            <Pressable
+              onPress={goBack}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}>
+              <Text style={styles.backButtonText}>Go back</Text>
+            </Pressable>
           </View>
-
-          {/* Two cards per row using flexWrap; each card needs a stable key */}
-          <View style={styles.grid}>
-            {categoryProducts.map((product) => (
-              <ProductCard key={product.id} product={product} onAdd={handleAdd} />
-            ))}
-          </View>
-        </ScrollView>
-      ) : (
-        // A3: helpful message for an id that does not exist, e.g. /category/999.
-        <View style={[styles.screen, styles.notFound]}>
-          <Text style={styles.notFoundCode}>404</Text>
-          <Text style={styles.notFoundTitle}>Category not found</Text>
-          <Text style={styles.notFoundText}>
-            There is no category with the ID &quot;{id}&quot;. It may have been removed or the link
-            is wrong.
-          </Text>
-          <Pressable
-            onPress={goBack}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}>
-            <Text style={styles.backButtonText}>Go back</Text>
-          </Pressable>
-        </View>
-      )}
+        )}
+      </SafeAreaView>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  safeArea: {
     flex: 1,
     backgroundColor: colors.background,
   },
   listContent: {
     padding: 16,
+    flexGrow: 1,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  row: {
     justifyContent: 'space-between',
-    rowGap: 12,
+    marginBottom: 12,
   },
   listHeader: {
     marginBottom: 16,
@@ -106,6 +120,27 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 14,
     color: colors.muted,
+  },
+  emptyBox: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    padding: 24,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  emptyText: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.muted,
+    textAlign: 'center',
   },
   notFound: {
     flex: 1,

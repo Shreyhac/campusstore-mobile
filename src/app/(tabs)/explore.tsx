@@ -4,6 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
 
+// Simple data for the "How CampusStore works" list, rendered with map.
+const steps = [
+  { id: '1', title: 'Pick a category', detail: 'Tap any card on Home to open that category.' },
+  { id: '2', title: 'Browse products', detail: 'Each category only shows items linked to it.' },
+  { id: '3', title: 'Tap ADD', detail: 'Cart is coming soon. For now ADD shows a reminder.' },
+];
+
 export default function ExploreScreen() {
   const router = useRouter();
 
@@ -24,8 +31,27 @@ export default function ExploreScreen() {
           <Text style={styles.infoText}>Hostel Block C gate, North Campus</Text>
         </View>
 
-        {/* A3: a quick way to show the "Category not found" screen in the demo video */}
+        <Text style={styles.sectionTitle}>How it works</Text>
+        {steps.map((step) => (
+          <View key={step.id} style={styles.stepCard}>
+            <View style={styles.stepNumber}>
+              <Text style={styles.stepNumberText}>{step.id}</Text>
+            </View>
+            <View style={styles.stepBody}>
+              <Text style={styles.stepTitle}>{step.title}</Text>
+              <Text style={styles.stepDetail}>{step.detail}</Text>
+            </View>
+          </View>
+        ))}
+
+        {/* A3/A5: quick ways to show the two special states in the demo video */}
         <Text style={styles.sectionTitle}>Try the special screens</Text>
+        <Pressable
+          style={styles.linkButton}
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'lab' } })}>
+          <Text style={styles.linkText}>Open an empty category (Lab Supplies)</Text>
+        </Pressable>
         <Pressable
           style={styles.linkButton}
           accessibilityRole="button"
@@ -82,6 +108,42 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     color: colors.text,
+  },
+  stepCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    marginBottom: 10,
+  },
+  stepNumber: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.amber,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  stepNumberText: {
+    fontWeight: '800',
+    color: colors.navy,
+  },
+  stepBody: {
+    flex: 1,
+  },
+  stepTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  stepDetail: {
+    marginTop: 2,
+    fontSize: 13,
+    color: colors.muted,
   },
   linkButton: {
     backgroundColor: colors.card,
