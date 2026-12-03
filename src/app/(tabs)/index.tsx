@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
@@ -7,13 +8,15 @@ import { colors } from '@/constants/colors';
 import { categories, Category } from '@/data/categories';
 
 export default function HomeScreen() {
+  const router = useRouter();
+
   // A2: controlled search input. The text lives in state, and the TextInput shows that state.
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
 
-  // A2: no navigation yet, so a tap just shows which category was chosen.
+  // A3: a category tap now navigates to the dynamic category screen (A2 showed an Alert here).
   const handleCategoryPress = (category: Category) => {
-    Alert.alert(category.name, `You selected ${category.name}. Category pages are coming soon.`);
+    router.push({ pathname: '/category/[id]', params: { id: category.id } });
   };
 
   return (
