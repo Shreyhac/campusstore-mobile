@@ -1,13 +1,25 @@
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import CategoryCard from '@/components/CategoryCard';
 import { colors } from '@/constants/colors';
+import { categories, Category } from '@/data/categories';
 
 export default function HomeScreen() {
+  // A2: controlled search input. The text lives in state, and the TextInput shows that state.
+  const [searchQuery, setSearchQuery] = useState('');
+  const trimmedQuery = searchQuery.trim();
+
+  // A2: no navigation yet, so a tap just shows which category was chosen.
+  const handleCategoryPress = (category: Category) => {
+    Alert.alert(category.name, `You selected ${category.name}. Category pages are coming soon.`);
+  };
+
   return (
     // A1: SafeAreaView keeps content clear of the notch and status bar.
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* A1: header with app identity */}
         <View style={styles.header}>
           <Text style={styles.appName}>CampusStore</Text>
@@ -22,27 +34,47 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* A1: search bar (uncontrolled for now: no state yet) */}
+        {/* A1 + A2: search bar */}
         <View style={styles.searchRow}>
           <TextInput
             style={styles.searchInput}
             placeholder="Search notebooks, snacks, chargers..."
             placeholderTextColor={colors.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
             returnKeyType="search"
             accessibilityLabel="Search CampusStore"
           />
+          {/* A2: the clear button only appears when the input is not empty */}
+          {searchQuery.length > 0 && (
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.clearButton}>
+              <Text style={styles.clearText}>Clear</Text>
+            </Pressable>
+          )}
         </View>
 
-        {/* A1: category section title and intro (cards come in A2) */}
+        {/* A2: preview only. Data is NOT filtered yet. */}
+        {trimmedQuery.length > 0 && (
+          <Text style={styles.searchPreview}>Searching for: {trimmedQuery}</Text>
+        )}
+
+        {/* A1: category section title and intro */}
         <Text style={styles.sectionTitle}>Shop by Category</Text>
         <Text style={styles.sectionIntro}>
           Everything you need between lectures, labs and late-night study sessions, delivered to
           your hostel gate.
         </Text>
-        <Text style={styles.sectionIntro}>
-          Browse stationery, snacks and drinks, bottles and tiffins, hostel room gear, study tech
-          and sports equipment, all from one place on campus.
-        </Text>
+
+        {/* A2: grid built from the categories array with map + a stable key */}
+        <View style={styles.grid}>
+          {categories.map((category) => (
+            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -112,6 +144,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     color: colors.text,
   },
+  clearButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: colors.background,
+  },
+  clearText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.navy,
+  },
+  searchPreview: {
+    marginTop: 8,
+    fontSize: 14,
+    fontStyle: 'italic',
+    color: colors.muted,
+  },
   sectionTitle: {
     marginTop: 24,
     fontSize: 20,
@@ -120,9 +169,14 @@ const styles = StyleSheet.create({
   },
   sectionIntro: {
     marginTop: 6,
-    marginBottom: 8,
+    marginBottom: 14,
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
 });

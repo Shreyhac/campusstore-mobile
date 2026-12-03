@@ -13,37 +13,56 @@ npx expo start
 
 Scan the QR code with **Expo Go**, or press `a` for an Android emulator, `i` for an iOS simulator, or `w` for web.
 
-## What's in this milestone (assignment-1)
+## What's new in assignment-2
 
-- **Home screen** with a navy header: app name, tagline "Ready for your next class", and a row (`flexDirection: 'row'`) with the campus location and an "Open till 10 PM" badge.
-- **Search bar**: a `TextInput` with a descriptive placeholder. It is uncontrolled for now.
-- **ScrollView** with the "Shop by Category" title and intro text (category cards come in A2).
-- **Explore tab** with store hours and the pick-up point.
-- `SafeAreaView` from `react-native-safe-area-context`, all text inside `<Text>`, all styles in `StyleSheet.create`, and colours in `src/constants/colors.ts`.
+- **Controlled search**: `searchQuery` lives in `useState`. The `TextInput` uses `value` and `onChangeText`.
+- A **Clear** button appears only when the input is not empty.
+- When `searchQuery.trim()` is not empty, a **"Searching for: …"** preview is shown. Data is *not* filtered yet.
+- **`src/data/categories.ts`** exports the `Category` type and 6 campus categories.
+- **`src/components/CategoryCard.tsx`** is a reusable, accessible `Pressable` card. It takes `category` and `onPress` props, shows a remote image, and falls back to a letter placeholder if the image fails.
+- Home renders the grid with `categories.map(...)` and `key={category.id}`, two per row using `flexWrap`.
+- Tapping a card shows an **Alert** with that category's name (no navigation yet).
+
+## TypeScript model
+
+```ts
+// src/data/categories.ts
+export type Category = {
+  id: string;
+  name: string;
+  image: string;
+};
+```
 
 ## Folder tree
 
 ```text
 src/
   app/
-    _layout.tsx      Native tab navigator (Home + Explore)
-    index.tsx        Home screen
-    explore.tsx      Explore screen
+    _layout.tsx          Native tab navigator (Home + Explore)
+    index.tsx            Home: header, controlled search, category grid
+    explore.tsx          Explore screen
+  components/
+    CategoryCard.tsx     Reusable category card
   constants/
-    colors.ts        Shared colour palette
+    colors.ts
+  data/
+    categories.ts        Category type + 6 categories
 ```
 
 ## Test scenarios
 
 | # | Steps | Expected result |
 |---|---|---|
-| 1 | Open the app | Home shows header, tagline, location row, search bar and "Shop by Category" without crashing |
-| 2 | Scroll on a small phone | Content stays readable and the ScrollView scrolls |
-| 3 | Tap the search bar | Keyboard opens and the placeholder is visible |
-| 4 | Switch to the Explore tab | Store hours and pick-up point are shown |
+| 1 | Type `  pens  ` in search | Clear button appears and "Searching for: pens" is shown (trimmed) |
+| 2 | Type only spaces | No preview is shown |
+| 3 | Tap **Clear** | Input empties, and the preview and Clear button disappear |
+| 4 | Tap each category card | An Alert shows that category's name |
+| 5 | Check the A1 layout | Header, location row and section text are unchanged |
 
 ## Milestone history
 
 | Tag | What was added |
 |---|---|
 | `assignment-1` | Static Home: SafeAreaView, header with a flexDirection row, search TextInput, ScrollView, "Shop by Category" section, StyleSheet |
+| `assignment-2` | Controlled search (`useState`, clear button, "Searching for" preview), `Category` type and data, reusable `CategoryCard`, `map` grid with `flexWrap`, Alert on tap |
