@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import QuantitySelector from '@/components/QuantitySelector';
 import { colors } from '@/constants/colors';
 import { useCart } from '@/context/CartContext';
 import type { Product } from '@/types/product';
@@ -14,7 +15,7 @@ type ProductCardProps = {
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addToCart, decrementQuantity, getProductCount } = useCart();
+  const { addToCart, getProductCount } = useCart();
   // The count is read from the cart. This card has no count state of its own.
   const count = getProductCount(product.id);
 
@@ -52,28 +53,12 @@ export default function ProductCard({ product }: ProductCardProps) {
           onPress={() => addToCart(product)}
           accessibilityRole="button"
           accessibilityLabel={`Add ${product.name} to cart`}
-          style={({ pressed }) => [styles.control, styles.addButton, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
           <Text style={styles.addText}>ADD</Text>
         </Pressable>
       ) : (
-        <View style={[styles.control, styles.selector]}>
-          <Pressable
-            onPress={() => decrementQuantity(product.id)}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove one ${product.name}`}
-            style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
-            <Text style={styles.stepText}>−</Text>
-          </Pressable>
-          <Text style={styles.count} accessibilityLabel={`${count} in cart`}>
-            {count}
-          </Text>
-          <Pressable
-            onPress={() => addToCart(product)}
-            accessibilityRole="button"
-            accessibilityLabel={`Add one more ${product.name}`}
-            style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}>
-            <Text style={styles.stepText}>+</Text>
-          </Pressable>
+        <View style={styles.selector}>
+          <QuantitySelector product={product} count={count} />
         </View>
       )}
     </View>
@@ -122,16 +107,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.navy,
   },
-  // ADD and the selector share this size, so the card does not jump when they swap.
-  control: {
+  // Same height as QuantitySelector, so the card does not jump when they swap.
+  addButton: {
     marginTop: 8,
     height: 40,
     borderWidth: 1.5,
     borderColor: colors.navy,
     borderRadius: 8,
-    overflow: 'hidden',
-  },
-  addButton: {
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -141,26 +123,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   selector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stepButton: {
-    width: 44, // wide enough to tap easily, also on a narrow card
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepText: {
-    color: colors.navy,
-    fontWeight: '700',
-    fontSize: 20,
-  },
-  count: {
-    flex: 1,
-    textAlign: 'center',
-    color: colors.navy,
-    fontWeight: '700',
-    fontSize: 15,
+    marginTop: 8,
   },
   pressed: {
     backgroundColor: colors.amber,

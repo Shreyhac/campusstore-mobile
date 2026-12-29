@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-Students can browse and add products to a **shared cart**. The cart screen is still being built. There is no login or checkout.
+Students can browse, add products to a **shared cart** and change it on the cart screen. There is no login or checkout.
 
 All categories and products load live from **Supabase (PostgreSQL)**, so the shop can change its catalogue without a new version of the app.
 
@@ -39,7 +39,7 @@ Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emu
 
 | Shared cart | Empty category | Invalid category |
 |---|---|---|
-| ![Cart](docs/evidence/a13-category-bar.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
+| ![Cart](docs/evidence/a14-long-cart.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
 
 ## Navigation flow
 
@@ -72,13 +72,15 @@ src/
       _layout.tsx          NativeTabs: Home + Explore
       index.tsx            Home: header, controlled search, category grid
       explore.tsx          About the app + a shortcut to the not-found state
-    cart.tsx               Cart screen (first version, the list comes in A14)
+    cart.tsx               Cart screen: list, total, Clear Cart, empty view
     category/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
+    CartRow.tsx            One product in the cart, with line total and Remove
     CategoryCard.tsx       Reusable category card (category + onPress props)
     FloatingCartBar.tsx    Item count, total and View Cart. Hidden when the cart is empty
-    ProductCard.tsx        Reusable product card: ADD, or minus / count / plus
+    ProductCard.tsx        Reusable product card: ADD, or the quantity selector
+    QuantitySelector.tsx   Minus / count / plus, used by ProductCard and CartRow
   constants/
     colors.ts              Shared colour palette
   context/
@@ -89,7 +91,7 @@ src/
     product.ts             Product type
 utils/
   supabase.ts              Supabase client, or null if .env is missing
-  formatPrice.ts           ₹60 and ₹12.50
+  formatPrice.ts           Prices (₹60, ₹12.50) and totals (₹130.00)
 database/
   schema.sql               Tables, constraints and RLS (A6)
   schema_checks.sql        Controlled tests for the constraints (A6)
@@ -171,7 +173,8 @@ CartProvider (one, around the root Stack)
    cartItems: [{ product, count }, ...]
         │ useCart()
         ├── ProductCard        → addToCart(product), decrementQuantity(id), getProductCount(id)
-        └── FloatingCartBar    → totalItems, totalAmount
+        ├── FloatingCartBar    → totalItems, totalAmount
+        └── cart               → cartItems, totals, removeFromCart(id), clearCart()
 ```
 
 - **One cart for the whole app:** the provider is above every screen, so opening another category does not reset the cart. A provider inside the category screen would start again each time.
@@ -192,9 +195,17 @@ CartProvider (one, around the root Stack)
 - **Items, not rows:** two notebooks are one cart row but two items.
 - **Never covers content:** the bar sits below the list instead of on top of it, so the last product, the last category and the tabs stay reachable.
 
+### Cart screen (A14)
+
+- **One row per product:** a `FlatList` over `cartItems`, with the product id as key. Each row shows the image, name, pack size, unit price, count and line total.
+- **Same actions everywhere:** the rows use the same `QuantitySelector` as the product cards. `removeFromCart` and `clearCart` live in the provider, so the catalogue, the bar and the cart always agree.
+- **Clear Cart asks first,** with Cancel and Clear.
+- **Empty cart:** the empty view replaces the list and the footer, so no old total stays behind. Start Shopping goes to Home.
+
 **Known limitations**
 
 - Product photos come from other websites (DummyJSON and Flickr). If one is removed or blocked, the card shows "No image".
+- React Native's `Alert` does not work in the web version, so Clear Cart only works on Android and iOS.
 - An error screen has no retry button yet: go back and open the category again. On Home, reopen the app.
 
 ## Backend (Supabase)
@@ -311,6 +322,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 11](docs/evidence/assignment-11.md)
 - [Assignment 12](docs/evidence/assignment-12.md)
 - [Assignment 13](docs/evidence/assignment-13.md)
+- [Assignment 14](docs/evidence/assignment-14.md)
 
 ## Test scenarios
 
@@ -330,6 +342,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 | 12 | Turn off the internet and open a category | "Could not load this category" with advice, different from an empty category | ✅ |
 | 13 | Add a product or change a price in Supabase, then reopen the category | The change shows without editing the app | ✅ |
 | 14 | Add products, then remove them all | The bar shows items and total on Home and category screens, and disappears at zero | ✅ |
+| 15 | Open the cart, change counts, remove a product, clear the cart | Totals follow every change. Clear asks first. The empty view shows Start Shopping | ✅ |
 
 Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 
@@ -350,6 +363,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-11` | Shared cart with Context: `CartItem`, `CartProvider`, `useCart`, a real ADD action |
 | `assignment-12` | Quantity selector on the product card: minus, count and plus, with the row removed at zero |
 | `assignment-13` | Floating cart bar with derived totals, `/cart` route, double taps no longer open a screen twice |
+| `assignment-14` | Cart screen: `FlatList` rows with line totals, remove, clear with confirmation, empty view |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

@@ -2,3 +2,8 @@
 export function formatPrice(price: number): string {
   return Number.isInteger(price) ? `₹${price}` : `₹${price.toFixed(2)}`;
 }
+
+// A13: totals always show two decimals, e.g. ₹130.00.
+export function formatTotal(amount: number): string {
+  return `₹${amount.toFixed(2)}`;
+}

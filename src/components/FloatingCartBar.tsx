@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 import { useCart } from '@/context/CartContext';
 
+import { formatTotal } from '../../utils/formatPrice';
+
 // A13: the cart summary at the bottom of Home and the category screens.
 // It is placed below the list, not on top of it, so it never covers the last product.
 export default function FloatingCartBar() {
@@ -18,7 +20,7 @@ export default function FloatingCartBar() {
         <Text style={styles.items}>
           {totalItems} {totalItems === 1 ? 'item' : 'items'}
         </Text>
-        <Text style={styles.amount}>₹{totalAmount.toFixed(2)}</Text>
+        <Text style={styles.amount}>{formatTotal(totalAmount)}</Text>
       </View>
       <Pressable
         // navigate, not push: a quick double tap must not open the cart twice.

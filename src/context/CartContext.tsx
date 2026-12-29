@@ -10,6 +10,8 @@ type CartContextValue = {
   totalAmount: number;
   addToCart: (product: Product) => void;
   decrementQuantity: (productId: string) => void;
+  removeFromCart: (productId: string) => void;
+  clearCart: () => void;
   getProductCount: (productId: string) => number;
 };
 
@@ -47,6 +49,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  // A14: removes the whole row, whatever its count is.
+  const removeFromCart = (productId: string) => {
+    setCartItems((currentItems) => currentItems.filter((item) => item.product.id !== productId));
+  };
+
+  // A14: the cart screen asks for confirmation before calling this.
+  const clearCart = () => setCartItems([]);
+
   const getProductCount = (productId: string) =>
     cartItems.find((item) => item.product.id === productId)?.count ?? 0;
 
@@ -57,7 +67,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   return (
     <CartContext.Provider
-      value={{ cartItems, totalItems, totalAmount, addToCart, decrementQuantity, getProductCount }}>
+      value={{
+        cartItems,
+        totalItems,
+        totalAmount,
+        addToCart,
+        decrementQuantity,
+        removeFromCart,
+        clearCart,
+        getProductCount,
+      }}>
       {children}
     </CartContext.Provider>
   );
