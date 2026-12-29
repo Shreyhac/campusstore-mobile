@@ -2,7 +2,9 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-It is a **browsing app only**: there is no login, backend, cart or checkout. All data comes from local TypeScript arrays.
+It is a **browsing app only**: there is no login, cart or checkout.
+
+> **Status:** the catalogue is moving from local TypeScript arrays to a Supabase (PostgreSQL) backend. The database lives in [`database/`](database). The app itself **still reads the local arrays**; it is connected to Supabase in A9 and A10.
 
 ## Run it
 
@@ -70,6 +72,10 @@ src/
   data/
     categories.ts          Category type + 7 categories
     products.ts            Product type + 17 products
+database/
+  schema.sql               Tables, constraints and RLS (A6)
+  schema_checks.sql        Controlled tests for the constraints (A6)
+docs/evidence/             Test results for each backend milestone
 docs/screenshots/          Screenshots used in this README
 ```
 
@@ -108,6 +114,57 @@ export type Product = {
 | `sports` | Sports Corner | 3 |
 | `lab` | Lab Supplies | **0** (kept empty to test the empty state) |
 
+## Backend (Supabase)
+
+Supabase is the hosted platform; PostgreSQL is the database inside it.
+
+### Schema
+
+```mermaid
+erDiagram
+    CATEGORY ||--o{ PRODUCTS : contains
+    CATEGORY {
+        bigint id PK
+        text name "unique"
+        text image
+        timestamptz created_at
+    }
+    PRODUCTS {
+        bigint id PK
+        text name
+        text image
+        text quantity "pack size"
+        numeric price "0 or more"
+        bigint category_id FK
+        boolean is_available
+        timestamptz created_at
+    }
+```
+
+**One-to-many:** one category has many products, and each product belongs to exactly one category. The link is stored on the "many" side, in `products.category_id`.
+
+| Rule | What it prevents |
+|---|---|
+| Primary key, generated `id` | Two rows with the same id |
+| `not null` | A product without a name, image, price, pack size or category |
+| `unique (name)` on category | Two "Stationery" categories |
+| `check (price >= 0)` | Negative prices |
+| Foreign key `category_id` | Products in a category that does not exist |
+| `on delete restrict` | Deleting a category that still has products |
+
+### Set up the database
+
+Use your own Supabase development project, and run these in the SQL Editor in this order:
+
+1. `database/schema.sql`: once, creates the tables with Row Level Security on.
+2. `database/schema_checks.sql`: one statement at a time, proves the constraints work. It cleans up after itself.
+
+The database password and the secret/service-role key are never stored in this repository.
+
+### Test evidence
+
+- [Assignment 6](docs/evidence/assignment-6.md)
+
 ## Test scenarios
 
 | # | Steps | Expected result | Result |
@@ -135,6 +192,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-3` | Root Stack + `(tabs)` layout, dynamic `category/[id]` route, `router.push`, `useLocalSearchParams`, `find`, `?.` / `??` title, "Category not found" |
 | `assignment-4` | `Product` type and 17 products, reusable `ProductCard` with a typed `onAdd`, `filter` by `categoryId`, product-specific ADD alert |
 | `assignment-5` | Two-column `FlatList` (`keyExtractor`, `numColumns`, `columnWrapperStyle`, `ListHeaderComponent`, `ListEmptyComponent`), separate empty and invalid views, safe-area edges, README |
+| `assignment-6` | Supabase schema: `category` and `products` with constraints, foreign key and RLS, plus constraint tests |
 
 Comments in the code are tagged `A1`–`A5` to show which milestone each part belongs to.
 
