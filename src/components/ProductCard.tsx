@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
-import { Product } from '@/data/products';
+import type { Product } from '@/types/product';
+
+import { formatPrice } from '../../utils/formatPrice';
 
 // A4: one reusable product card. The screen decides what happens when ADD is pressed.
 type ProductCardProps = {
@@ -38,7 +40,7 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
 
       <View style={styles.footer}>
         {/* price is a number in the data; the ₹ sign is added only here in the UI */}
-        <Text style={styles.price}>₹{product.price}</Text>
+        <Text style={styles.price}>{formatPrice(product.price)}</Text>
         <Pressable
           onPress={() => onAdd(product)}
           accessibilityRole="button"

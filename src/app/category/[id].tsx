@@ -1,30 +1,116 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
 import { colors } from '@/constants/colors';
-import { categories } from '@/data/categories';
-import { Product, products } from '@/data/products';
+import type { Category } from '@/types/category';
+import type { Product } from '@/types/product';
+
+import { formatPrice } from '../../../utils/formatPrice';
+import { supabase } from '../../../utils/supabase';
+
+// A10: everything one load gives us. `id` records which category the result belongs to.
+type LoadResult = {
+  id: string;
+  category: Category | null; // null means no category has this id
+  products: Product[];
+  errorMessage: string;
+};
+
+async function loadCategory(id: string): Promise<LoadResult> {
+  const result: LoadResult = { id, category: null, products: [], errorMessage: '' };
+
+  if (!supabase) {
+    result.errorMessage = 'Supabase is not configured. Copy .env.example to .env and add your values.';
+    return result;
+  }
+
+  // Database ids are whole numbers, so an id like "abc" cannot exist.
+  if (!/^\d+$/.test(id)) return result;
+
+  // The two queries do not depend on each other, so Promise.all runs them at the same time.
+  const [categoryResponse, productsResponse] = await Promise.all([
+    // maybeSingle: one row, or null if the category does not exist.
+    supabase.from('category').select('id, name, image').eq('id', id).maybeSingle(),
+    // eq: the server filters, so only this category's products are sent to the phone.
+    supabase
+      .from('products')
+      .select('id, name, image, category_id, quantity, price')
+      .eq('category_id', id)
+      .order('id'),
+  ]);
+
+  const failed = [categoryResponse, productsResponse].find((response) => response.error);
+  if (failed?.error) {
+    // Status 0 means the request never reached the server.
+    result.errorMessage =
+      failed.status === 0
+        ? 'Check your internet connection, then open this category again.'
+        : failed.error.message;
+    return result;
+  }
+
+  const row = categoryResponse.data;
+  result.category = row ? { id: String(row.id), name: row.name, image: row.image } : null;
+  result.products = (productsResponse.data ?? []).map((product) => ({
+    id: String(product.id),
+    name: product.name,
+    image: product.image,
+    category_id: String(product.category_id),
+    quantity: product.quantity,
+    price: Number(product.price),
+  }));
+  return result;
+}
 
 // A3: ONE dynamic screen for every category. The [id] in the file name is the route parameter.
 export default function CategoryScreen() {
   const router = useRouter();
 
-  // Read the id from the URL, e.g. /category/snacks gives id = "snacks".
+  // Read the id from the URL, e.g. /category/5 gives id = "5".
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  // find: we want ONE category (or undefined if the id is unknown).
-  const category = categories.find((item) => item.id === id);
+  const [result, setResult] = useState<LoadResult | null>(null);
 
-  // A4: filter: we want ALL products whose categoryId matches this id.
-  const categoryProducts = products.filter((product) => product.categoryId === id);
+  // A10: load again whenever the id in the route changes.
+  useEffect(() => {
+    // Set to false on cleanup, so a slow response for an old id is ignored.
+    let active = true;
+
+    loadCategory(id).then((loaded) => {
+      if (active) setResult(loaded);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  // A result for a different id is out of date, so it counts as still loading.
+  const current = result?.id === id ? result : null;
+  const category = current?.category;
+  const categoryProducts = current?.products ?? [];
+
+  // A10: with an odd number of products, one empty cell keeps the last card at normal width.
+  // It exists only in the layout: it is not a product and is not counted.
+  const gridItems: (Product | null)[] =
+    categoryProducts.length % 2 === 0 ? categoryProducts : [...categoryProducts, null];
 
   // A4: ADD is only a placeholder alert. There is no cart state.
   const handleAdd = (product: Product) => {
     Alert.alert(
       'Cart coming soon',
-      `${product.name} (${product.quantity}, ₹${product.price}) will go into your cart once the cart feature is ready.`
+      `${product.name} (${product.quantity}, ${formatPrice(product.price)}) will go into your cart once the cart feature is ready.`
     );
   };
 
@@ -44,12 +130,25 @@ export default function CategoryScreen() {
 
       {/* A5: safe-area edges: the Stack header already covers the top, so we only protect the bottom */}
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-        {category ? (
+        {/* A10: loading, error, products (or empty) and not found are four separate states */}
+        {!current ? (
+          <View style={styles.centered}>
+            <ActivityIndicator size="large" color={colors.navy} />
+            <Text style={styles.centeredText}>Loading products...</Text>
+          </View>
+        ) : current.errorMessage ? (
+          <View style={styles.centered} accessibilityRole="alert">
+            <Text style={styles.notFoundTitle}>Could not load this category</Text>
+            <Text style={styles.centeredText}>{current.errorMessage}</Text>
+          </View>
+        ) : category ? (
           // A5: FlatList renders the products in two columns.
           <FlatList
-            data={categoryProducts}
-            renderItem={({ item }) => <ProductCard product={item} onAdd={handleAdd} />}
-            keyExtractor={(item) => item.id}
+            data={gridItems}
+            renderItem={({ item }) =>
+              item ? <ProductCard product={item} onAdd={handleAdd} /> : <View style={styles.emptyCell} />
+            }
+            keyExtractor={(item) => item?.id ?? 'empty-cell'}
             numColumns={2}
             columnWrapperStyle={styles.row}
             contentContainerStyle={styles.listContent}
@@ -75,10 +174,10 @@ export default function CategoryScreen() {
           />
         ) : (
           // A3/A5: a DIFFERENT view for an id that does not exist, e.g. /category/999.
-          <View style={styles.notFound}>
+          <View style={styles.centered}>
             <Text style={styles.notFoundCode}>404</Text>
             <Text style={styles.notFoundTitle}>Category not found</Text>
-            <Text style={styles.notFoundText}>
+            <Text style={styles.centeredText}>
               There is no category with the ID &quot;{id}&quot;. It may have been removed or the
               link is wrong.
             </Text>
@@ -107,6 +206,9 @@ const styles = StyleSheet.create({
   row: {
     justifyContent: 'space-between',
     marginBottom: 12,
+  },
+  emptyCell: {
+    width: '48%', // same width as a ProductCard
   },
   listHeader: {
     marginBottom: 16,
@@ -142,7 +244,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
   },
-  notFound: {
+  centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
@@ -159,7 +261,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.danger,
   },
-  notFoundText: {
+  centeredText: {
     marginTop: 8,
     fontSize: 15,
     lineHeight: 21,

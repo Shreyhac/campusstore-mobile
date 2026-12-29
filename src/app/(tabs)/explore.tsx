@@ -44,14 +44,8 @@ export default function ExploreScreen() {
           </View>
         ))}
 
-        {/* A3/A5: quick ways to show the two special states in the demo video */}
-        <Text style={styles.sectionTitle}>Try the special screens</Text>
-        <Pressable
-          style={styles.linkButton}
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/category/[id]', params: { id: '10' } })}>
-          <Text style={styles.linkText}>Open an empty category (Lab Supplies)</Text>
-        </Pressable>
+        {/* A3/A5: a quick way to show the not-found state. For the empty state, open Lab Supplies on Home. */}
+        <Text style={styles.sectionTitle}>Try a special screen</Text>
         <Pressable
           style={styles.linkButton}
           accessibilityRole="button"
