@@ -7,6 +7,7 @@ import type { Product } from '@/types/product';
 type CartContextValue = {
   cartItems: CartItem[];
   addToCart: (product: Product) => void;
+  decrementQuantity: (productId: string) => void;
   getProductCount: (productId: string) => number;
 };
 
@@ -34,11 +35,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  // A12: one less of this product. At zero the row is removed, not kept as an invisible row.
+  const decrementQuantity = (productId: string) => {
+    setCartItems((currentItems) =>
+      currentItems
+        // An unknown id matches no row, so nothing changes.
+        .map((item) => (item.product.id === productId ? { ...item, count: item.count - 1 } : item))
+        .filter((item) => item.count > 0)
+    );
+  };
+
   const getProductCount = (productId: string) =>
     cartItems.find((item) => item.product.id === productId)?.count ?? 0;
 
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, getProductCount }}>
+    <CartContext.Provider value={{ cartItems, addToCart, decrementQuantity, getProductCount }}>
       {children}
     </CartContext.Provider>
   );

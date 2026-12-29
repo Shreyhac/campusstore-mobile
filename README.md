@@ -39,7 +39,7 @@ Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emu
 
 | Shared cart | Empty category | Invalid category |
 |---|---|---|
-| ![Cart](docs/evidence/a11-after-navigation.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
+| ![Cart](docs/evidence/a12-after-navigation.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
 
 ## Navigation flow
 
@@ -75,7 +75,7 @@ src/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
     CategoryCard.tsx       Reusable category card (category + onPress props)
-    ProductCard.tsx        Reusable product card: ADD puts the product in the cart
+    ProductCard.tsx        Reusable product card: ADD, or minus / count / plus
   constants/
     colors.ts              Shared colour palette
   context/
@@ -167,7 +167,7 @@ route id changes → useEffect([id]) → Promise.all([ one category (maybeSingle
 CartProvider (one, around the root Stack)
    cartItems: [{ product, count }, ...]
         │ useCart()
-        ├── ProductCard        → addToCart(product), getProductCount(id)
+        ├── ProductCard        → addToCart(product), decrementQuantity(id), getProductCount(id)
         └── category/[id]      → temporary "Cart test" line, until A13
 ```
 
@@ -176,6 +176,12 @@ CartProvider (one, around the root Stack)
 - **No changes to old state:** `addToCart` builds a new array and a new row. It uses `setCartItems((current) => ...)`, so quick taps always start from the newest cart.
 - **Quantity and count are different:** `product.quantity` is the pack size ("200 pages"). `count` is how many the student picked.
 - **In memory only:** closing the app empties the cart. Nothing in the cart is written to Supabase.
+
+### Quantity selector (A12)
+
+- **ADD or − count +:** `ProductCard` shows ADD when `getProductCount(id)` is 0, and the selector otherwise. The count comes straight from the cart, so the card has no count state that could disagree with it.
+- **Down to zero:** `decrementQuantity` lowers the count with `map`, then `filter` removes the row at 0. An unknown id changes nothing.
+- **Layout:** the buttons sit below the price at full card width, so they are easy to tap on a small phone. ADD and the selector are the same size, so the card does not jump.
 
 **Known limitations**
 
@@ -294,6 +300,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 9](docs/evidence/assignment-9.md)
 - [Assignment 10](docs/evidence/assignment-10.md)
 - [Assignment 11](docs/evidence/assignment-11.md)
+- [Assignment 12](docs/evidence/assignment-12.md)
 
 ## Test scenarios
 
@@ -304,7 +311,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 | 3 | Tap **Clear** | Input is empty, and the preview and Clear button disappear | ✅ |
 | 4 | Tap each category card | Opens `/category/<id>` with the right title and only that category's products | ✅ |
 | 5 | Check product cards | 2 per row: image, name (max 2 lines), pack size, ₹ price, ADD | ✅ |
-| 6 | Tap **ADD** on a product | The card shows how many are in the cart. The count stays after opening other categories | ✅ |
+| 6 | Tap **ADD** on a product | ADD becomes − 1 +. Minus at 1 brings ADD back. The count stays after opening other categories | ✅ |
 | 7 | Home → Lab Supplies (a category with no products) | It opens with "0 items" header and the "Nothing here yet" message | ✅ |
 | 8 | Explore → "Open an invalid category" (`/category/999`) | A different "Category not found" screen, no crash | ✅ |
 | 9 | Press the header back arrow / Android Back / "Go back" | Returns to the previous tab screen | ✅ |
@@ -330,6 +337,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-9` | Supabase SDK and `.env`, live categories on Home with loading, error and empty states |
 | `assignment-10` | Live products with server-side filtering, local data removed, separate loading, error, empty and not-found states, equal-width odd grid |
 | `assignment-11` | Shared cart with Context: `CartItem`, `CartProvider`, `useCart`, a real ADD action |
+| `assignment-12` | Quantity selector on the product card: minus, count and plus, with the row removed at zero |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 
