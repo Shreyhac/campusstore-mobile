@@ -1,0 +1,256 @@
+{
+  "info": {
+    "name": "CampusStore Data API (A8)",
+    "description": "Needs a Postman environment with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Run the requests in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. All categories",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test('Catalogue has categories', () => pm.expect(rows.length).to.be.above(0));",
+              "// Remember the real id of Sports Corner for request 3.",
+              "const sports = rows.find((row) => row.name === 'Sports Corner');",
+              "pm.collectionVariables.set('CATEGORY_ID', sports.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          }
+        ],
+        "url": "{{SUPABASE_URL}}/rest/v1/category?select=id,name,image&order=id.asc",
+        "description": "Public read. Saves the real Sports Corner id into CATEGORY_ID."
+      }
+    },
+    {
+      "name": "2. All products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test('Catalogue has products', () => pm.expect(rows.length).to.be.above(0));",
+              "// Remember one product for the write test in requests 5 and 6.",
+              "const notebook = rows.find((row) => row.name === 'Spiral Ruled Notebook');",
+              "pm.collectionVariables.set('PRODUCT_ID', notebook.id);",
+              "pm.collectionVariables.set('PRODUCT_PRICE', notebook.price);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          }
+        ],
+        "url": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,quantity,price,category_id&order=id.asc",
+        "description": "Public read. Saves the notebook id and price for requests 5 and 6."
+      }
+    },
+    {
+      "name": "3. Products in one category",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test('Has products', () => pm.expect(rows.length).to.be.above(0));",
+              "pm.test('Every product is in the chosen category', () => {",
+              "  const id = String(pm.collectionVariables.get('CATEGORY_ID'));",
+              "  rows.forEach((row) => pm.expect(String(row.category_id)).to.eql(id));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          }
+        ],
+        "url": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price,category_id&category_id=eq.{{CATEGORY_ID}}",
+        "description": "eq means equals. Run request 1 first."
+      }
+    },
+    {
+      "name": "4. Below 100 rupees, cheapest first",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const prices = pm.response.json().map((row) => row.price);",
+              "pm.test('Has products', () => pm.expect(prices.length).to.be.above(0));",
+              "pm.test('All prices are below 100', () => prices.forEach((price) => pm.expect(price).to.be.below(100)));",
+              "pm.test('Sorted by price', () => {",
+              "  const sorted = prices.every((price, i) => i === 0 || prices[i - 1] <= price);",
+              "  pm.expect(sorted).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          }
+        ],
+        "url": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&price=lt.100&order=price.asc",
+        "description": "lt means less than."
+      }
+    },
+    {
+      "name": "5. Guest price change is DENIED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Write is denied (401 or 403)', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+              "pm.test('Reason is a database permission error', () => pm.expect(pm.response.json().code).to.eql('42501'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"price\": {{PRODUCT_PRICE}} }"
+        },
+        "url": "{{SUPABASE_URL}}/rest/v1/products?id=eq.{{PRODUCT_ID}}",
+        "description": "A no-op: it sends the price the product already has, so nothing is harmed even if permissions are wrong. Run request 2 first."
+      }
+    },
+    {
+      "name": "6. Price is unchanged",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Price is still the same', () => {",
+              "  const price = Number(pm.collectionVariables.get('PRODUCT_PRICE'));",
+              "  pm.expect(pm.response.json()[0].price).to.eql(price);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          }
+        ],
+        "url": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&id=eq.{{PRODUCT_ID}}",
+        "description": "Run after request 5."
+      }
+    },
+    {
+      "name": "7. Mini Desk Plant (row policy demo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}"
+          }
+        ],
+        "url": "{{SUPABASE_URL}}/rest/v1/products?select=id,name&name=eq.Mini Desk Plant",
+        "description": "Returns 1 row normally and [] after step 4a of permissions.sql hides the product. Step 4b brings it back."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "CATEGORY_ID",
+      "value": ""
+    },
+    {
+      "key": "PRODUCT_ID",
+      "value": ""
+    },
+    {
+      "key": "PRODUCT_PRICE",
+      "value": ""
+    }
+  ]
+}

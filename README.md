@@ -77,6 +77,8 @@ database/
   schema_checks.sql        Controlled tests for the constraints (A6)
   seed.sql                 Categories and products (A7)
   queries.sql              Stock-listing queries and one targeted update (A7)
+  permissions.sql          Read-only grants and policies (A8)
+postman/                   Data API requests, without keys (A8)
 docs/evidence/             Test results for each backend milestone
 docs/screenshots/          Screenshots used in this README
 ```
@@ -163,6 +165,7 @@ Use your own Supabase development project, and run these in the SQL Editor in th
 3. `database/seed.sql`: adds 7 categories and 22 products. Running it again adds no duplicates.
 4. Add one product by hand (see below).
 5. `database/queries.sql`: one query at a time.
+6. `database/permissions.sql`: step by step, makes the catalogue read-only for app users.
 
 The database password and the secret/service-role key are never stored in this repository.
 
@@ -192,10 +195,38 @@ Generated ids are not predictable: a rejected or deleted insert still uses up an
 
 **Temporary image:** Wireless Charging Pad is seeded with a placeholder. Query 7b in `queries.sql` replaces it with a real photo, changing only that row.
 
+### Security model
+
+The catalogue is public to read, and nobody can change it from the app. Three separate layers decide what a request can do:
+
+| Layer | Question it answers | CampusStore setting |
+|---|---|---|
+| **Data API exposure** | Can the table be reached over HTTPS at all? | `category` and `products` are exposed |
+| **Privileges** (`grant`) | Which operations may this role use? | `anon` and `authenticated`: `select` only |
+| **Row policies** (RLS) | Which rows may this role see? | All categories; products where `is_available = true` |
+
+A request must pass all three. A guest price change is stopped by the second layer. A hidden product is filtered out by the third, so the request still succeeds but the row is missing.
+
+**Keys**
+
+- The **publishable key** is safe in a mobile app. It only identifies the project, and requests made with it run as `anon`, limited by the grants and policies above.
+- The **secret/service-role key** bypasses RLS, and the **database password** gives direct access to the database. Anything bundled in an app can be extracted, so neither may ever be in the client.
+- The SQL Editor runs as a privileged role, so a query working there does not prove that the app can read. That is why the API is tested in Postman with the publishable key.
+
+### Test the API in Postman
+
+1. In Supabase, open the Data API settings and make sure the API is enabled and `category` and `products` are exposed.
+2. In Postman, import `postman/campusstore.postman_collection.json`.
+3. Create an environment with `SUPABASE_URL` (like `https://<project-ref>.supabase.co`, no slash at the end) and `SUPABASE_PUBLISHABLE_KEY`, and select it.
+4. Run requests 1 to 7 in order. The key is sent in the `apikey` header.
+
+The collection contains no URL or key. Do not export or commit the environment.
+
 ### Test evidence
 
 - [Assignment 6](docs/evidence/assignment-6.md)
 - [Assignment 7](docs/evidence/assignment-7.md)
+- [Assignment 8](docs/evidence/assignment-8.md)
 
 ## Test scenarios
 
@@ -226,6 +257,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-5` | Two-column `FlatList` (`keyExtractor`, `numColumns`, `columnWrapperStyle`, `ListHeaderComponent`, `ListEmptyComponent`), separate empty and invalid views, safe-area edges, README |
 | `assignment-6` | Supabase schema: `category` and `products` with constraints, foreign key and RLS, plus constraint tests |
 | `assignment-7` | Seed data (7 categories, 23 products) and SQL queries: filter, search, sort, join, count, targeted update |
+| `assignment-8` | Read-only Data API: grants, RLS policies, Postman collection with a denied-write test |
 
 Comments in the code are tagged `A1`–`A5` to show which milestone each part belongs to.
 

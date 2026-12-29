@@ -1,0 +1,53 @@
+CampusStore Data API (A8): Newman 6.2.3 run, 2026-12-29 12:06 UTC
+The project URL and key are left out.
+
+1. All categories
+  GET /rest/v1/category?select=id,name,image&order=id.asc
+  -> 200 OK, 7 rows
+  PASS  Status is 200
+  PASS  Catalogue has categories
+
+2. All products
+  GET /rest/v1/products?select=id,name,quantity,price,category_id&order=id.asc
+  -> 200 OK, 23 rows
+  PASS  Status is 200
+  PASS  Catalogue has products
+
+3. Products in one category
+  GET /rest/v1/products?select=id,name,price,category_id&category_id=eq.9
+  -> 200 OK, 5 rows
+  PASS  Status is 200
+  PASS  Has products
+  PASS  Every product is in the chosen category
+
+4. Below 100 rupees, cheapest first
+  GET /rest/v1/products?select=id,name,price&price=lt.100&order=price.asc
+  -> 200 OK, 5 rows
+  PASS  Status is 200
+  PASS  Has products
+  PASS  All prices are below 100
+  PASS  Sorted by price
+
+5. Guest price change is DENIED
+  PATCH /rest/v1/products?id=eq.6
+  -> 401 Unauthorized
+  PASS  Write is denied (401 or 403)
+  PASS  Reason is a database permission error
+
+6. Price is unchanged
+  GET /rest/v1/products?select=id,name,price&id=eq.6
+  -> 200 OK, 1 rows
+  PASS  Status is 200
+  PASS  Price is still the same
+
+7. Mini Desk Plant (row policy demo)
+  GET /rest/v1/products?select=id,name&name=eq.Mini Desk Plant
+  -> 200 OK, 1 rows
+  PASS  Status is 200
+
+Requests: 7, failed: 0
+Tests: 16, failed: 0
+
+Row policy check
+  Mini Desk Plant hidden (is_available = false): request 7 -> 200, 0 rows
+  Mini Desk Plant restored (is_available = true): request 7 -> 200, 1 row
