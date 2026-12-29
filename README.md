@@ -75,6 +75,8 @@ src/
 database/
   schema.sql               Tables, constraints and RLS (A6)
   schema_checks.sql        Controlled tests for the constraints (A6)
+  seed.sql                 Categories and products (A7)
+  queries.sql              Stock-listing queries and one targeted update (A7)
 docs/evidence/             Test results for each backend milestone
 docs/screenshots/          Screenshots used in this README
 ```
@@ -158,12 +160,42 @@ Use your own Supabase development project, and run these in the SQL Editor in th
 
 1. `database/schema.sql`: once, creates the tables with Row Level Security on.
 2. `database/schema_checks.sql`: one statement at a time, proves the constraints work. It cleans up after itself.
+3. `database/seed.sql`: adds 7 categories and 22 products. Running it again adds no duplicates.
+4. Add one product by hand (see below).
+5. `database/queries.sql`: one query at a time.
 
 The database password and the secret/service-role key are never stored in this repository.
+
+### Seed data
+
+| Category | Products |
+|---|---|
+| Stationery | 3 (odd) |
+| Snacks & Drinks | 4 |
+| Bottles & Tiffins | 3 (odd) |
+| Hostel Room | 4 |
+| Study Tech | 3 from SQL + 1 by hand = 4 |
+| Sports Corner | 5 (odd) |
+| Lab Supplies | 0 (kept empty to test the empty state) |
+
+Generated ids are not predictable: a rejected or deleted insert still uses up an id. So `seed.sql` finds each category's id by its **name**.
+
+**Added by hand** in Table Editor → products → Insert row (it is not in `seed.sql`, so it cannot be inserted twice). Leave `id`, `is_available` and `created_at` at their defaults:
+
+| Column | Value |
+|---|---|
+| name | `Magnetic Power Bank` |
+| image | `https://cdn.dummyjson.com/product-images/mobile-accessories/apple-magsafe-battery-pack/thumbnail.webp` |
+| quantity | `1 power bank` |
+| price | `1199` |
+| category_id | the id of Study Tech |
+
+**Temporary image:** Wireless Charging Pad is seeded with a placeholder. Query 7b in `queries.sql` replaces it with a real photo, changing only that row.
 
 ### Test evidence
 
 - [Assignment 6](docs/evidence/assignment-6.md)
+- [Assignment 7](docs/evidence/assignment-7.md)
 
 ## Test scenarios
 
@@ -193,6 +225,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-4` | `Product` type and 17 products, reusable `ProductCard` with a typed `onAdd`, `filter` by `categoryId`, product-specific ADD alert |
 | `assignment-5` | Two-column `FlatList` (`keyExtractor`, `numColumns`, `columnWrapperStyle`, `ListHeaderComponent`, `ListEmptyComponent`), separate empty and invalid views, safe-area edges, README |
 | `assignment-6` | Supabase schema: `category` and `products` with constraints, foreign key and RLS, plus constraint tests |
+| `assignment-7` | Seed data (7 categories, 23 products) and SQL queries: filter, search, sort, join, count, targeted update |
 
 Comments in the code are tagged `A1`–`A5` to show which milestone each part belongs to.
 
