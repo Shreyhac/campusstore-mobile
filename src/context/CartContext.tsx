@@ -1,0 +1,53 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
+
+import type { CartItem } from '@/types/cart';
+import type { Product } from '@/types/product';
+
+// A11: everything a screen can read from the cart or do with it.
+type CartContextValue = {
+  cartItems: CartItem[];
+  addToCart: (product: Product) => void;
+  getProductCount: (productId: string) => number;
+};
+
+// null means "no provider above this component". useCart turns that into a clear error.
+const CartContext = createContext<CartContextValue | null>(null);
+
+// A11: holds the one and only cart. It wraps the root Stack, so changing screens does not reset it.
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+
+  const addToCart = (product: Product) => {
+    // The function form always gets the newest cart, so quick repeated taps are all counted.
+    setCartItems((currentItems) => {
+      // Products are matched by id, never by name: two products can share a name.
+      const existingItem = currentItems.find((item) => item.product.id === product.id);
+
+      if (!existingItem) {
+        return [...currentItems, { product, count: 1 }];
+      }
+
+      // map makes a new array, and the spread makes a new row. The old cart is not changed.
+      return currentItems.map((item) =>
+        item.product.id === product.id ? { ...item, count: item.count + 1 } : item
+      );
+    });
+  };
+
+  const getProductCount = (productId: string) =>
+    cartItems.find((item) => item.product.id === productId)?.count ?? 0;
+
+  return (
+    <CartContext.Provider value={{ cartItems, addToCart, getProductCount }}>
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export function useCart(): CartContextValue {
+  const cart = useContext(CartContext);
+  if (!cart) {
+    throw new Error('useCart must be used inside CartProvider');
+  }
+  return cart;
+}

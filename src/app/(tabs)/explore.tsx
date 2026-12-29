@@ -8,7 +8,7 @@ import { colors } from '@/constants/colors';
 const steps = [
   { id: '1', title: 'Pick a category', detail: 'Tap any card on Home to open that category.' },
   { id: '2', title: 'Browse products', detail: 'Each category only shows items linked to it.' },
-  { id: '3', title: 'Tap ADD', detail: 'Cart is coming soon. For now ADD shows a reminder.' },
+  { id: '3', title: 'Tap ADD', detail: 'The product goes into your cart and stays there while you browse.' },
 ];
 
 export default function ExploreScreen() {

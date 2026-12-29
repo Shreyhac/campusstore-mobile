@@ -2,17 +2,20 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
+import { useCart } from '@/context/CartContext';
 import type { Product } from '@/types/product';
 
 import { formatPrice } from '../../utils/formatPrice';
 
-// A4: one reusable product card. The screen decides what happens when ADD is pressed.
+// A4: one reusable product card. A11: ADD puts the product in the shared cart.
 type ProductCardProps = {
   product: Product;
-  onAdd: (product: Product) => void;
 };
 
-export default function ProductCard({ product, onAdd }: ProductCardProps) {
+export default function ProductCard({ product }: ProductCardProps) {
+  const { addToCart, getProductCount } = useCart();
+  const count = getProductCount(product.id);
+
   // Optional polish: show a simple placeholder if the image cannot load.
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -36,13 +39,17 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
       <Text style={styles.name} numberOfLines={2}>
         {product.name}
       </Text>
-      <Text style={styles.quantity}>{product.quantity}</Text>
+      {/* product.quantity is the pack size. count is how many are in the cart. */}
+      <Text style={styles.quantity}>
+        {product.quantity}
+        {count > 0 && ` · ${count} in cart`}
+      </Text>
 
       <View style={styles.footer}>
         {/* price is a number in the data; the ₹ sign is added only here in the UI */}
         <Text style={styles.price}>{formatPrice(product.price)}</Text>
         <Pressable
-          onPress={() => onAdd(product)}
+          onPress={() => addToCart(product)}
           accessibilityRole="button"
           accessibilityLabel={`Add ${product.name}`}
           style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}>

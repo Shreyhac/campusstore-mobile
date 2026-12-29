@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-It is a **browsing app only**: there is no login, cart or checkout.
+Students can browse and add products to a **shared cart**. The cart screen is still being built. There is no login or checkout.
 
 All categories and products load live from **Supabase (PostgreSQL)**, so the shop can change its catalogue without a new version of the app.
 
@@ -37,9 +37,9 @@ Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emu
 |---|---|---|
 | ![Home](docs/screenshots/01-home.png) | ![Search](docs/screenshots/02-search-preview.png) | ![Products](docs/screenshots/03-category-products.png) |
 
-| ADD alert | Empty category | Invalid category |
+| Shared cart | Empty category | Invalid category |
 |---|---|---|
-| ![ADD](docs/screenshots/04-add-alert.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
+| ![Cart](docs/evidence/a11-after-navigation.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
 
 ## Navigation flow
 
@@ -75,10 +75,13 @@ src/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
     CategoryCard.tsx       Reusable category card (category + onPress props)
-    ProductCard.tsx        Reusable product card (product + onAdd props)
+    ProductCard.tsx        Reusable product card: ADD puts the product in the cart
   constants/
     colors.ts              Shared colour palette
+  context/
+    CartContext.tsx        CartProvider and useCart: the one shared cart
   types/
+    cart.ts                CartItem type
     category.ts            Category type
     product.ts             Product type
 utils/
@@ -157,6 +160,22 @@ route id changes → useEffect([id]) → Promise.all([ one category (maybeSingle
 - **Lost connection:** a request gives up after 10 seconds, and each request uses a new connection. So a screen never loads forever, and the app works again as soon as the internet is back.
 - **Odd number of products:** an empty layout cell keeps the last card at normal width. It is not a product and is not counted in the header.
 - **Updates:** a category is loaded each time it is opened. There is no live refresh while it stays open.
+
+## Shared cart (A11)
+
+```text
+CartProvider (one, around the root Stack)
+   cartItems: [{ product, count }, ...]
+        │ useCart()
+        ├── ProductCard        → addToCart(product), getProductCount(id)
+        └── category/[id]      → temporary "Cart test" line, until A13
+```
+
+- **One cart for the whole app:** the provider is above every screen, so opening another category does not reset the cart. A provider inside the category screen would start again each time.
+- **Matched by id:** adding the same product again raises its `count`. Two products with the same name but different ids get separate rows.
+- **No changes to old state:** `addToCart` builds a new array and a new row. It uses `setCartItems((current) => ...)`, so quick taps always start from the newest cart.
+- **Quantity and count are different:** `product.quantity` is the pack size ("200 pages"). `count` is how many the student picked.
+- **In memory only:** closing the app empties the cart. Nothing in the cart is written to Supabase.
 
 **Known limitations**
 
@@ -274,6 +293,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 8](docs/evidence/assignment-8.md)
 - [Assignment 9](docs/evidence/assignment-9.md)
 - [Assignment 10](docs/evidence/assignment-10.md)
+- [Assignment 11](docs/evidence/assignment-11.md)
 
 ## Test scenarios
 
@@ -284,7 +304,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 | 3 | Tap **Clear** | Input is empty, and the preview and Clear button disappear | ✅ |
 | 4 | Tap each category card | Opens `/category/<id>` with the right title and only that category's products | ✅ |
 | 5 | Check product cards | 2 per row: image, name (max 2 lines), pack size, ₹ price, ADD | ✅ |
-| 6 | Tap **ADD** on a product | Alert "Cart coming soon" naming **that** product. No cart state changes | ✅ |
+| 6 | Tap **ADD** on a product | The card shows how many are in the cart. The count stays after opening other categories | ✅ |
 | 7 | Home → Lab Supplies (a category with no products) | It opens with "0 items" header and the "Nothing here yet" message | ✅ |
 | 8 | Explore → "Open an invalid category" (`/category/999`) | A different "Category not found" screen, no crash | ✅ |
 | 9 | Press the header back arrow / Android Back / "Go back" | Returns to the previous tab screen | ✅ |
@@ -309,6 +329,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-8` | Read-only Data API: grants, RLS policies, Postman collection with a denied-write test |
 | `assignment-9` | Supabase SDK and `.env`, live categories on Home with loading, error and empty states |
 | `assignment-10` | Live products with server-side filtering, local data removed, separate loading, error, empty and not-found states, equal-width odd grid |
+| `assignment-11` | Shared cart with Context: `CartItem`, `CartProvider`, `useCart`, a real ADD action |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

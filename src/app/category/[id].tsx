@@ -2,7 +2,6 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -13,10 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
 import { colors } from '@/constants/colors';
+import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 
-import { formatPrice } from '../../../utils/formatPrice';
 import { supabase } from '../../../utils/supabase';
 
 // A10: everything one load gives us. `id` records which category the result belongs to.
@@ -80,6 +79,7 @@ export default function CategoryScreen() {
   // Read the id from the URL, e.g. /category/5 gives id = "5".
   const { id } = useLocalSearchParams<{ id: string }>();
 
+  const { cartItems } = useCart();
   const [result, setResult] = useState<LoadResult | null>(null);
 
   // A10: load again whenever the id in the route changes.
@@ -105,14 +105,6 @@ export default function CategoryScreen() {
   // It exists only in the layout: it is not a product and is not counted.
   const gridItems: (Product | null)[] =
     categoryProducts.length % 2 === 0 ? categoryProducts : [...categoryProducts, null];
-
-  // A4: ADD is only a placeholder alert. There is no cart state.
-  const handleAdd = (product: Product) => {
-    Alert.alert(
-      'Cart coming soon',
-      `${product.name} (${product.quantity}, ${formatPrice(product.price)}) will go into your cart once the cart feature is ready.`
-    );
-  };
 
   const goBack = () => {
     // If the screen was opened directly by URL there is nothing to go back to, so go Home.
@@ -146,7 +138,7 @@ export default function CategoryScreen() {
           <FlatList
             data={gridItems}
             renderItem={({ item }) =>
-              item ? <ProductCard product={item} onAdd={handleAdd} /> : <View style={styles.emptyCell} />
+              item ? <ProductCard product={item} /> : <View style={styles.emptyCell} />
             }
             keyExtractor={(item) => item?.id ?? 'empty-cell'}
             numColumns={2}
@@ -158,6 +150,11 @@ export default function CategoryScreen() {
                 <Text style={styles.itemCount}>
                   {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}{' '}
                   available on campus
+                </Text>
+                {/* A11: temporary line for testing the shared cart. A13 replaces it with a cart bar. */}
+                <Text style={styles.itemCount}>
+                  Cart test: rows {cartItems.length}, units{' '}
+                  {cartItems.reduce((sum, item) => sum + item.count, 0)}
                 </Text>
               </View>
             }
