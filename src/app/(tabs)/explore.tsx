@@ -17,7 +17,7 @@ export default function ExploreScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Explore CampusStore</Text>
+        <Text style={styles.title} accessibilityRole="header">Explore CampusStore</Text>
         <Text style={styles.subtitle}>
           A browsing app for campus essentials: stationery, snacks, bottles, room gear and more.
         </Text>
@@ -31,7 +31,7 @@ export default function ExploreScreen() {
           <Text style={styles.infoText}>Hostel Block C gate, North Campus</Text>
         </View>
 
-        <Text style={styles.sectionTitle}>How it works</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">How it works</Text>
         {steps.map((step) => (
           <View key={step.id} style={styles.stepCard}>
             <View style={styles.stepNumber}>
@@ -45,7 +45,7 @@ export default function ExploreScreen() {
         ))}
 
         {/* A3/A5: a quick way to show the not-found state. For the empty state, open Lab Supplies on Home. */}
-        <Text style={styles.sectionTitle}>Try a special screen</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Try a special screen</Text>
         <Pressable
           style={styles.linkButton}
           accessibilityRole="button"

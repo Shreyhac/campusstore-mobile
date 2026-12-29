@@ -39,7 +39,7 @@ Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emu
 
 | Shared cart | Empty category | Invalid category |
 |---|---|---|
-| ![Cart](docs/evidence/a14-long-cart.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
+| ![Cart](docs/evidence/a15-3-cart.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
 
 ## Navigation flow
 
@@ -181,7 +181,19 @@ CartProvider (one, around the root Stack)
 - **Matched by id:** adding the same product again raises its `count`. Two products with the same name but different ids get separate rows.
 - **No changes to old state:** `addToCart` builds a new array and a new row. It uses `setCartItems((current) => ...)`, so quick taps always start from the newest cart.
 - **Quantity and count are different:** `product.quantity` is the pack size ("200 pages"). `count` is how many the student picked.
-- **In memory only:** closing the app empties the cart. Nothing in the cart is written to Supabase.
+- **In memory only:** the cart lives in `useState`, which exists only while the app is running. Closing the app empties it. Saving the cart is not part of this stage, and cart actions never write to Supabase.
+
+**State:** `cartItems: { product: Product; count: number }[]` is the only stored state. Each product id appears once, and `count` is always at least 1.
+
+| Action or value | What it does |
+|---|---|
+| `addToCart(product)` | New product: adds a row with count 1. Already in the cart: count + 1, with the newest product details |
+| `decrementQuantity(id)` | Count − 1, and the row is removed at 0. Unknown id: no change |
+| `removeFromCart(id)` | Removes the row, whatever its count is. Unknown id: no change |
+| `clearCart()` | Removes all rows |
+| `getProductCount(id)` | The count, or 0 if the product is not in the cart |
+| `totalItems` | Sum of all counts (derived) |
+| `totalAmount` | Sum of price × count (derived) |
 
 ### Quantity selector (A12)
 
@@ -201,10 +213,12 @@ CartProvider (one, around the root Stack)
 - **Same actions everywhere:** the rows use the same `QuantitySelector` as the product cards. `removeFromCart` and `clearCart` live in the provider, so the catalogue, the bar and the cart always agree.
 - **Clear Cart asks first,** with Cancel and Clear.
 - **Empty cart:** the empty view replaces the list and the footer, so no old total stays behind. Start Shopping goes to Home.
+- **Double taps (A15):** when a row disappears, the next one moves up under the finger. Remove and minus are ignored for half a second after that, so a double tap cannot remove two products.
 
 **Known limitations**
 
 - Product photos come from other websites (DummyJSON and Flickr). If one is removed or blocked, the card shows "No image".
+- If a price changes in the database, a product already in the cart keeps its old price until it is added again from its category.
 - React Native's `Alert` does not work in the web version, so Clear Cart only works on Android and iOS.
 - An error screen has no retry button yet: go back and open the category again. On Home, reopen the app.
 
@@ -323,6 +337,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 12](docs/evidence/assignment-12.md)
 - [Assignment 13](docs/evidence/assignment-13.md)
 - [Assignment 14](docs/evidence/assignment-14.md)
+- [Assignment 15](docs/evidence/assignment-15.md): regression matrix
 
 ## Test scenarios
 
@@ -364,6 +379,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-12` | Quantity selector on the product card: minus, count and plus, with the row removed at zero |
 | `assignment-13` | Floating cart bar with derived totals, `/cart` route, double taps no longer open a screen twice |
 | `assignment-14` | Cart screen: `FlatList` rows with line totals, remove, clear with confirmation, empty view |
+| `assignment-15` | Regression matrix, double-tap and changed-price fixes, larger buttons, headings for screen readers, cart documentation |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

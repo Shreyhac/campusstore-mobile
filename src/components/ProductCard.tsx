@@ -15,7 +15,7 @@ type ProductCardProps = {
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addToCart, getProductCount } = useCart();
+  const { addToCart, decrementQuantity, getProductCount } = useCart();
   // The count is read from the cart. This card has no count state of its own.
   const count = getProductCount(product.id);
 
@@ -58,7 +58,11 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Pressable>
       ) : (
         <View style={styles.selector}>
-          <QuantitySelector product={product} count={count} />
+          <QuantitySelector
+            item={{ product, count }}
+            onMinus={() => decrementQuantity(product.id)}
+            onPlus={() => addToCart(product)}
+          />
         </View>
       )}
     </View>
@@ -110,7 +114,7 @@ const styles = StyleSheet.create({
   // Same height as QuantitySelector, so the card does not jump when they swap.
   addButton: {
     marginTop: 8,
-    height: 40,
+    height: 48,
     borderWidth: 1.5,
     borderColor: colors.navy,
     borderRadius: 8,

@@ -32,9 +32,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return [...currentItems, { product, count: 1 }];
       }
 
-      // map makes a new array, and the spread makes a new row. The old cart is not changed.
+      // map makes a new array, and { } makes a new row. The old cart is not changed.
+      // A15: the row takes the product from this tap, so a changed price is picked up.
       return currentItems.map((item) =>
-        item.product.id === product.id ? { ...item, count: item.count + 1 } : item
+        item.product.id === product.id ? { product, count: item.count + 1 } : item
       );
     });
   };

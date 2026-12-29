@@ -7,13 +7,15 @@ import type { CartItem } from '@/types/cart';
 
 import { formatPrice, formatTotal } from '../../utils/formatPrice';
 
-// A14: one product in the cart. Removing is done by the provider; this row only asks for it.
+// A14: one product in the cart. The provider changes the cart; this row only asks for it.
 type CartRowProps = {
   item: CartItem;
-  onRemove: (productId: string) => void;
+  onMinus: (item: CartItem) => void;
+  onPlus: (item: CartItem) => void;
+  onRemove: (item: CartItem) => void;
 };
 
-export default function CartRow({ item, onRemove }: CartRowProps) {
+export default function CartRow({ item, onMinus, onPlus, onRemove }: CartRowProps) {
   const { product, count } = item;
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -47,10 +49,10 @@ export default function CartRow({ item, onRemove }: CartRowProps) {
 
       <View style={styles.bottom}>
         <View style={styles.selector}>
-          <QuantitySelector product={product} count={count} />
+          <QuantitySelector item={item} onMinus={() => onMinus(item)} onPlus={() => onPlus(item)} />
         </View>
         <Pressable
-          onPress={() => onRemove(product.id)}
+          onPress={() => onRemove(item)}
           accessibilityRole="button"
           accessibilityLabel={`Remove ${product.name} from cart`}
           style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}>
@@ -117,7 +119,7 @@ const styles = StyleSheet.create({
     width: 140,
   },
   removeButton: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 8,

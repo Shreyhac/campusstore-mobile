@@ -1,17 +1,39 @@
 import { useRouter } from 'expo-router';
+import { useRef } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CartRow from '@/components/CartRow';
 import { colors } from '@/constants/colors';
 import { useCart } from '@/context/CartContext';
+import type { CartItem } from '@/types/cart';
 
 import { formatTotal } from '../../utils/formatPrice';
+
+const REMOVE_PAUSE_MS = 500;
 
 // A14: everything in the cart, with changes made through the shared context.
 export default function CartScreen() {
   const router = useRouter();
-  const { cartItems, totalItems, totalAmount, removeFromCart, clearCart } = useCart();
+  const { cartItems, totalItems, totalAmount, addToCart, decrementQuantity, removeFromCart, clearCart } =
+    useCart();
+
+  // A15: when a row disappears, the next row moves up under the finger. Without this pause,
+  // a double tap on Remove (or on minus at 1) also removed the next product.
+  const lastRemovedAt = useRef(0);
+  const rowJustRemoved = () => Date.now() - lastRemovedAt.current < REMOVE_PAUSE_MS;
+
+  const handleRemove = (item: CartItem) => {
+    if (rowJustRemoved()) return;
+    lastRemovedAt.current = Date.now();
+    removeFromCart(item.product.id);
+  };
+
+  const handleMinus = (item: CartItem) => {
+    if (rowJustRemoved()) return;
+    if (item.count === 1) lastRemovedAt.current = Date.now(); // this tap removes the row
+    decrementQuantity(item.product.id);
+  };
 
   const confirmClear = () => {
     Alert.alert('Clear cart?', 'This removes every product from your cart.', [
@@ -24,7 +46,7 @@ export default function CartScreen() {
   if (cartItems.length === 0) {
     return (
       <SafeAreaView style={[styles.screen, styles.empty]} edges={['bottom']}>
-        <Text style={styles.emptyTitle}>Your cart is empty</Text>
+        <Text style={styles.emptyTitle} accessibilityRole="header">Your cart is empty</Text>
         <Text style={styles.emptyText}>Add something from a category and it will show up here.</Text>
         <Pressable
           // Closes the screens above Home, so Back does not lead to an empty cart.
@@ -41,7 +63,14 @@ export default function CartScreen() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <FlatList
         data={cartItems}
-        renderItem={({ item }) => <CartRow item={item} onRemove={removeFromCart} />}
+        renderItem={({ item }) => (
+          <CartRow
+            item={item}
+            onMinus={handleMinus}
+            onPlus={(cartItem) => addToCart(cartItem.product)}
+            onRemove={handleRemove}
+          />
+        )}
         keyExtractor={(item) => item.product.id}
         contentContainerStyle={styles.list}
       />
@@ -96,7 +125,7 @@ const styles = StyleSheet.create({
     color: colors.navy,
   },
   clearButton: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 16,
     borderWidth: 1.5,
@@ -126,7 +155,7 @@ const styles = StyleSheet.create({
   },
   shopButton: {
     marginTop: 20,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 24,
     borderRadius: 10,

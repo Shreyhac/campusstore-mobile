@@ -145,7 +145,7 @@ export default function CategoryScreen() {
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={
               <View style={styles.listHeader}>
-                <Text style={styles.categoryName}>{category.name}</Text>
+                <Text style={styles.categoryName} accessibilityRole="header">{category.name}</Text>
                 <Text style={styles.itemCount}>
                   {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}{' '}
                   available on campus

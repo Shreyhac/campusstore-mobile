@@ -78,7 +78,7 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* A1: header with app identity */}
         <View style={styles.header}>
-          <Text style={styles.appName}>CampusStore</Text>
+          <Text style={styles.appName} accessibilityRole="header">CampusStore</Text>
           <Text style={styles.tagline}>Ready for your next class</Text>
 
           {/* A1: a horizontal row using flexDirection: 'row' */}
@@ -119,7 +119,7 @@ export default function HomeScreen() {
         )}
 
         {/* A1: category section title and intro */}
-        <Text style={styles.sectionTitle}>Shop by Category</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">Shop by Category</Text>
         <Text style={styles.sectionIntro}>
           Everything you need between lectures, labs and late-night study sessions, delivered to
           your hostel gate.

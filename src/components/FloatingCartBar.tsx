@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   button: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 18,
     borderRadius: 10,
