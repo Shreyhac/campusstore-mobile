@@ -1,11 +1,20 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FormField from '@/components/FormField';
 import { colors } from '@/constants/colors';
 
+import { submitAccount } from '../../utils/submitAccount';
 import {
   validateAccount,
   type AccountErrors,
@@ -16,14 +25,26 @@ import {
 const emptyValues: AccountValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
 // A16: one screen for new and returning students. The mode decides which fields are shown.
+// A17: a valid form is sent to Supabase Auth. Only a real session opens the profile.
 export default function SignupScreen() {
   const router = useRouter();
   const [mode, setMode] = useState<AccountMode>('signup');
   const [values, setValues] = useState<AccountValues>(emptyValues);
   const [errors, setErrors] = useState<AccountErrors>({});
   const [message, setMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  // Two fast taps can both arrive before the button is redrawn. The ref blocks the second one.
+  const sendingRef = useRef(false);
+  const isOpenRef = useRef(true);
 
   const isSignup = mode === 'signup';
+
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
 
   const changeField = (field: keyof AccountValues, text: string) => {
     setValues((current) => ({ ...current, [field]: text }));
@@ -33,7 +54,7 @@ export default function SignupScreen() {
   };
 
   const changeMode = (nextMode: AccountMode) => {
-    if (nextMode === mode) return;
+    if (nextMode === mode || isSending) return;
     setMode(nextMode);
     // Name and email may stay, but passwords and errors never carry over.
     setValues((current) => ({ ...current, password: '', confirmPassword: '' }));
@@ -41,14 +62,37 @@ export default function SignupScreen() {
     setMessage('');
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (sendingRef.current) return;
+
     const nextErrors = validateAccount(mode, values);
     setErrors(nextErrors);
     setMessage('');
     if (Object.keys(nextErrors).length > 0) return;
 
-    // A16 only checks the form. A valid form is not a signed-in user. A17 asks the server.
-    setMessage('The form is filled in correctly. Nothing was sent and you are not signed in yet.');
+    sendingRef.current = true;
+    setIsSending(true);
+    const result = await submitAccount(mode, values);
+    sendingRef.current = false;
+
+    // The user went back while waiting. Do not pull them to another screen.
+    if (!isOpenRef.current) return;
+    setIsSending(false);
+
+    if (result.status === 'error') {
+      setMessage(result.message);
+      return;
+    }
+
+    // The server accepted the password, so it is not needed any more.
+    setValues((current) => ({ ...current, password: '', confirmPassword: '' }));
+
+    if (result.status === 'signedIn') {
+      // replace, not push: Back must not return to the form.
+      router.replace('/profile');
+    } else {
+      setMessage('Check your email to confirm your account, then sign in. You are not signed in yet.');
+    }
   };
 
   return (
@@ -72,6 +116,7 @@ export default function SignupScreen() {
               value={values.fullName}
               onChangeText={(text) => changeField('fullName', text)}
               error={errors.fullName}
+              editable={!isSending}
               autoCapitalize="words"
               autoComplete="name"
             />
@@ -81,6 +126,7 @@ export default function SignupScreen() {
             value={values.email}
             onChangeText={(text) => changeField('email', text)}
             error={errors.email}
+            editable={!isSending}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -93,6 +139,7 @@ export default function SignupScreen() {
             value={values.password}
             onChangeText={(text) => changeField('password', text)}
             error={errors.password}
+            editable={!isSending}
             placeholder={isSignup ? 'At least 8 characters' : undefined}
             secureTextEntry
             autoCapitalize="none"
@@ -105,6 +152,7 @@ export default function SignupScreen() {
               value={values.confirmPassword}
               onChangeText={(text) => changeField('confirmPassword', text)}
               error={errors.confirmPassword}
+              editable={!isSending}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
@@ -114,9 +162,12 @@ export default function SignupScreen() {
 
           <Pressable
             onPress={handleSubmit}
+            disabled={isSending}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
-            <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            accessibilityState={{ disabled: isSending, busy: isSending }}
+            style={({ pressed }) => [styles.submit, (pressed || isSending) && styles.pressed]}>
+            {isSending && <ActivityIndicator color={colors.navy} />}
+            <Text style={styles.submitText}>{getSubmitLabel(isSignup, isSending)}</Text>
           </Pressable>
 
           {message !== '' && (
@@ -135,6 +186,11 @@ export default function SignupScreen() {
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+function getSubmitLabel(isSignup: boolean, isSending: boolean) {
+  if (isSending) return isSignup ? 'Creating account…' : 'Signing in…';
+  return isSignup ? 'Create account' : 'Sign in';
 }
 
 type ModeButtonProps = {
@@ -204,6 +260,8 @@ const styles = StyleSheet.create({
   submit: {
     marginTop: 4,
     minHeight: 50,
+    flexDirection: 'row',
+    gap: 8,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 10,

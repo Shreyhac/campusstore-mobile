@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-Students can browse, add products to a **shared cart** and change it on the cart screen. The account form is ready, but signing in is not connected yet. There is no checkout.
+Students can browse, add products to a **shared cart** and change it on the cart screen. They can also create an account and sign in with Supabase Auth. Browsing needs no account. There is no checkout.
 
 All categories and products load live from **Supabase (PostgreSQL)**, so the shop can change its catalogue without a new version of the app.
 
@@ -58,7 +58,7 @@ Root Stack  (src/app/_layout.tsx)
 
 - Home calls `router.navigate({ pathname: '/category/[id]', params: { id: category.id } })`. Unlike `push`, a quick double tap does not open the screen twice.
 - The cart bar on Home and the category screens opens `/cart`.
-- The Account button on Home opens `/signup`.
+- The Account button on Home opens `/signup`. After a real sign in it is replaced by `/profile`, so Back goes to Home and not to the form.
 - The category screen reads the id with `useLocalSearchParams<{ id: string }>()`.
 - The header title is `category?.name ?? 'Category'`.
 - The header back arrow (or Android Back) returns to the previous tab.
@@ -75,6 +75,7 @@ src/
       explore.tsx          About the app + a shortcut to the not-found state
     cart.tsx               Cart screen: list, total, Clear Cart, empty view
     signup.tsx             Account form: sign up and sign in
+    profile.tsx            Temporary page for signed-in users (A18 adds the details)
     category/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
@@ -95,6 +96,7 @@ src/
 utils/
   supabase.ts              Supabase client, or null if .env is missing
   validateAccount.ts       Checks for the account form
+  submitAccount.ts         Sends the form to Supabase Auth and returns a simple result
   formatPrice.ts           Prices (₹60, ₹12.50) and totals (₹130.00)
 database/
   schema.sql               Tables, constraints and RLS (A6)
@@ -225,13 +227,31 @@ CartProvider (one, around the root Stack)
 - **Checks:** `validateAccount(mode, values)` returns one message per wrong field. The name and email are trimmed. Passwords are never changed, because a space can be part of a password.
 - **Switching modes** clears the passwords and errors, and keeps the email.
 - **Keyboard:** `KeyboardAvoidingView` and a `ScrollView` keep the button reachable on a small phone.
-- **A valid form is not a login.** For now it only shows a message. Nothing is sent.
+- **A valid form is not a login.** Only an answer from the server can sign someone in (next section).
+
+## Sign up and sign in (A17)
+
+`submitAccount(mode, values)` calls `supabase.auth.signUp` or `signInWithPassword` and returns one of three results:
+
+| Result | When | What the screen does |
+|---|---|---|
+| `signedIn` | The answer has a **session** | Clears the passwords, replaces the form with `/profile` |
+| `noSession` | A user was created, but the email must be confirmed first | Clears the passwords and says "You are not signed in yet" |
+| `error` | Wrong password, email already used, offline, no answer in 10 seconds, missing `.env` | Shows one short message and stays on the form |
+
+- **A user is not a session.** The user says who the account belongs to. The session proves that this phone is signed in now.
+- **Passwords** go only to Supabase Auth, which stores a hash. They are not in our tables and not logged. The full name is saved as `full_name` in the user metadata.
+- **One request at a time:** the button, fields and mode switch are locked while sending. A ref also blocks a second tap that comes before the screen is redrawn.
+- **Leaving while waiting** never pulls the user to another screen.
+- **`/profile` checks for a session itself,** so opening it with a link does not get around the form.
+- **Email confirmation** is turned off only in the classroom Supabase project (Authentication → Sign In / Providers → User Signups → Confirm email), so that test accounts can sign in at once. Keep it on in a real app.
 
 **Known limitations**
 
 - Product photos come from other websites (DummyJSON and Flickr). If one is removed or blocked, the card shows "No image".
 - If a price changes in the database, a product already in the cart keeps its old price until it is added again from its category.
 - React Native's `Alert` does not work in the web version, so Clear Cart only works on Android and iOS.
+- The session is only kept in memory on a phone, so closing the app signs the user out. The Account button always opens the form, even when signed in.
 - An error screen has no retry button yet: go back and open the category again. On Home, reopen the app.
 
 ## Backend (Supabase)
@@ -351,6 +371,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 14](docs/evidence/assignment-14.md)
 - [Assignment 15](docs/evidence/assignment-15.md): regression matrix
 - [Assignment 16](docs/evidence/assignment-16.md)
+- [Assignment 17](docs/evidence/assignment-17.md)
 
 ## Test scenarios
 
@@ -394,6 +415,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-14` | Cart screen: `FlatList` rows with line totals, remove, clear with confirmation, empty view |
 | `assignment-15` | Regression matrix, double-tap and changed-price fixes, larger buttons, headings for screen readers, cart documentation |
 | `assignment-16` | Account form with sign-up and sign-in modes, validation, masked passwords, keyboard handling |
+| `assignment-17` | Supabase Auth: sign up with the full name, sign in, session check, one request at a time, short error messages |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 
