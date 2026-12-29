@@ -78,7 +78,19 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* A1: header with app identity */}
         <View style={styles.header}>
-          <Text style={styles.appName} accessibilityRole="header">CampusStore</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.appName} accessibilityRole="header">
+              CampusStore
+            </Text>
+            {/* A16: opens the account form */}
+            <Pressable
+              onPress={() => router.navigate('/signup')}
+              accessibilityRole="button"
+              accessibilityLabel="Account"
+              style={({ pressed }) => [styles.accountButton, pressed && styles.accountButtonPressed]}>
+              <Text style={styles.accountText}>Account</Text>
+            </Pressable>
+          </View>
           <Text style={styles.tagline}>Ready for your next class</Text>
 
           {/* A1: a horizontal row using flexDirection: 'row' */}
@@ -174,6 +186,29 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 18,
     marginBottom: 16,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap', // with large text the button moves below the name instead of splitting it
+    gap: 12,
+  },
+  accountButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    borderRadius: 24,
+  },
+  accountButtonPressed: {
+    opacity: 0.6,
+  },
+  accountText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   appName: {
     fontSize: 28,

@@ -8,6 +8,7 @@ import { CartProvider } from '@/context/CartContext';
 // - "(tabs)" holds the Home and Explore tabs (it has no header of its own).
 // - "category/[id]" is ONE dynamic screen that is pushed on top of the tabs.
 // - "cart" is opened from the floating cart bar.
+// - "signup" is opened from the Account button on Home.
 // A11: CartProvider wraps the whole Stack, so every screen shares one cart.
 export default function RootLayout() {
   return (
@@ -23,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="category/[id]" options={{ title: 'Category', headerBackTitle: 'Home' }} />
         <Stack.Screen name="cart" options={{ title: 'Cart', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="signup" options={{ title: 'Account', headerBackTitle: 'Home' }} />
       </Stack>
     </CartProvider>
   );

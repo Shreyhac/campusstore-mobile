@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-Students can browse, add products to a **shared cart** and change it on the cart screen. There is no login or checkout.
+Students can browse, add products to a **shared cart** and change it on the cart screen. The account form is ready, but signing in is not connected yet. There is no checkout.
 
 All categories and products load live from **Supabase (PostgreSQL)**, so the shop can change its catalogue without a new version of the app.
 
@@ -58,6 +58,7 @@ Root Stack  (src/app/_layout.tsx)
 
 - Home calls `router.navigate({ pathname: '/category/[id]', params: { id: category.id } })`. Unlike `push`, a quick double tap does not open the screen twice.
 - The cart bar on Home and the category screens opens `/cart`.
+- The Account button on Home opens `/signup`.
 - The category screen reads the id with `useLocalSearchParams<{ id: string }>()`.
 - The header title is `category?.name ?? 'Category'`.
 - The header back arrow (or Android Back) returns to the previous tab.
@@ -73,12 +74,14 @@ src/
       index.tsx            Home: header, controlled search, category grid
       explore.tsx          About the app + a shortcut to the not-found state
     cart.tsx               Cart screen: list, total, Clear Cart, empty view
+    signup.tsx             Account form: sign up and sign in
     category/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
     CartRow.tsx            One product in the cart, with line total and Remove
     CategoryCard.tsx       Reusable category card (category + onPress props)
     FloatingCartBar.tsx    Item count, total and View Cart. Hidden when the cart is empty
+    FormField.tsx          Label, input and error text
     ProductCard.tsx        Reusable product card: ADD, or the quantity selector
     QuantitySelector.tsx   Minus / count / plus, used by ProductCard and CartRow
   constants/
@@ -91,6 +94,7 @@ src/
     product.ts             Product type
 utils/
   supabase.ts              Supabase client, or null if .env is missing
+  validateAccount.ts       Checks for the account form
   formatPrice.ts           Prices (₹60, ₹12.50) and totals (₹130.00)
 database/
   schema.sql               Tables, constraints and RLS (A6)
@@ -215,6 +219,14 @@ CartProvider (one, around the root Stack)
 - **Empty cart:** the empty view replaces the list and the footer, so no old total stays behind. Start Shopping goes to Home.
 - **Double taps (A15):** when a row disappears, the next one moves up under the finger. Remove and minus are ignored for half a second after that, so a double tap cannot remove two products.
 
+## Account form (A16)
+
+- **One screen, two modes:** sign up asks for name, email, password and confirmation. Sign in asks for email and password only.
+- **Checks:** `validateAccount(mode, values)` returns one message per wrong field. The name and email are trimmed. Passwords are never changed, because a space can be part of a password.
+- **Switching modes** clears the passwords and errors, and keeps the email.
+- **Keyboard:** `KeyboardAvoidingView` and a `ScrollView` keep the button reachable on a small phone.
+- **A valid form is not a login.** For now it only shows a message. Nothing is sent.
+
 **Known limitations**
 
 - Product photos come from other websites (DummyJSON and Flickr). If one is removed or blocked, the card shows "No image".
@@ -338,6 +350,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 13](docs/evidence/assignment-13.md)
 - [Assignment 14](docs/evidence/assignment-14.md)
 - [Assignment 15](docs/evidence/assignment-15.md): regression matrix
+- [Assignment 16](docs/evidence/assignment-16.md)
 
 ## Test scenarios
 
@@ -380,6 +393,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-13` | Floating cart bar with derived totals, `/cart` route, double taps no longer open a screen twice |
 | `assignment-14` | Cart screen: `FlatList` rows with line totals, remove, clear with confirmation, empty view |
 | `assignment-15` | Regression matrix, double-tap and changed-price fixes, larger buttons, headings for screen readers, cart documentation |
+| `assignment-16` | Account form with sign-up and sign-in modes, validation, masked passwords, keyboard handling |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 
