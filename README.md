@@ -4,14 +4,24 @@ A mobile app for browsing campus essentials (stationery, snacks, bottles and tif
 
 It is a **browsing app only**: there is no login, cart or checkout.
 
-> **Status:** the catalogue is moving from local TypeScript arrays to a Supabase (PostgreSQL) backend. The database lives in [`database/`](database). The app itself **still reads the local arrays**; it is connected to Supabase in A9 and A10.
+> **Status:** Home loads its categories live from Supabase (PostgreSQL). Products still come from a local array until A10.
 
 ## Run it
 
 ```bash
 npm install
+cp .env.example .env   # then fill in the two values, see below
 npx expo start
 ```
+
+Fill in `.env` from your own Supabase project (after [setting up the database](#set-up-the-database)):
+
+| Variable | Value |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | Project URL, like `https://<project-ref>.supabase.co` |
+| `EXPO_PUBLIC_SUPABASE_KEY` | The **publishable** key. Never the secret/service-role key |
+
+`EXPO_PUBLIC_` values are built into the app, so they are not secret. `.env` is ignored by Git. After changing it, restart with `npx expo start -c`.
 
 Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emulator, `i` for an iOS simulator, or `w` for web.
 
@@ -70,8 +80,12 @@ src/
   constants/
     colors.ts              Shared colour palette
   data/
-    categories.ts          Category type + 7 categories
-    products.ts            Product type + 17 products
+    categories.ts          Temporary: titles for the category screen, removed in A10
+    products.ts            Temporary: 17 local products, removed in A10
+  types/
+    category.ts            Category type
+utils/
+  supabase.ts              Supabase client, or null if .env is missing
 database/
   schema.sql               Tables, constraints and RLS (A6)
   schema_checks.sql        Controlled tests for the constraints (A6)
@@ -86,9 +100,9 @@ docs/screenshots/          Screenshots used in this README
 ## TypeScript models
 
 ```ts
-// src/data/categories.ts
+// src/types/category.ts
 export type Category = {
-  id: string;
+  id: string;         // a number in the database, converted to a string
   name: string;
   image: string;
 };
@@ -108,15 +122,20 @@ export type Product = {
 `categories.find(item => item.id === id)` to get **one** category, and
 `products.filter(product => product.categoryId === id)` to get **all** of its products.
 
-| Category id | Name | Products |
-|---|---|---|
-| `stationery` | Stationery | 3 |
-| `snacks` | Snacks & Drinks | 4 |
-| `bottles` | Bottles & Tiffins | 2 |
-| `room` | Hostel Room | 3 |
-| `tech` | Study Tech | 2 |
-| `sports` | Sports Corner | 3 |
-| `lab` | Lab Supplies | **0** (kept empty to test the empty state) |
+## Live categories (A9)
+
+```text
+Home mounts → useEffect (runs once) → supabase.from('category').select('id, name, image')
+                                              │
+        loading ── error ── empty catalogue ── grid of CategoryCards
+```
+
+- **One state at a time:** Home shows a spinner while loading, then the grid, an error message, or "No categories yet". An error never looks like an empty shop, and the app never falls back to local categories.
+- **Ids:** the database id is a number and route params are strings, so Home converts it with `String(row.id)`.
+- **Cleanup:** the effect sets `active = false` when Home unmounts, so a late response cannot update a screen that is gone.
+- **Missing `.env`:** `utils/supabase.ts` exports `null` and Home shows what to do, instead of crashing.
+
+**Known limitation until A10:** the category screen still uses the local arrays in `src/data`. Their ids (4 to 10) match the ids generated in our Supabase project, so another project with different ids would show "Category not found". It also lists only the 17 original products, not all 23 in the database.
 
 ## Backend (Supabase)
 
@@ -227,6 +246,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 6](docs/evidence/assignment-6.md)
 - [Assignment 7](docs/evidence/assignment-7.md)
 - [Assignment 8](docs/evidence/assignment-8.md)
+- [Assignment 9](docs/evidence/assignment-9.md)
 
 ## Test scenarios
 
@@ -258,6 +278,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-6` | Supabase schema: `category` and `products` with constraints, foreign key and RLS, plus constraint tests |
 | `assignment-7` | Seed data (7 categories, 23 products) and SQL queries: filter, search, sort, join, count, targeted update |
 | `assignment-8` | Read-only Data API: grants, RLS policies, Postman collection with a denied-write test |
+| `assignment-9` | Supabase SDK and `.env`, live categories on Home with loading, error and empty states |
 
 Comments in the code are tagged `A1`–`A5` to show which milestone each part belongs to.
 

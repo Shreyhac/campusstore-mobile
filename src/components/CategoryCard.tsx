@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
-import { Category } from '@/data/categories';
+import type { Category } from '@/types/category';
 
 // A2: one reusable card. Home passes in a category and a function to call on tap.
 type CategoryCardProps = {

@@ -1,3 +1,4 @@
+// A9 (temporary): products are still local until A10. categoryId matches the ids in our Supabase project.
 // A4: the Product model. categoryId links each product to a Category's id.
 export type Product = {
   id: string;
@@ -14,7 +15,7 @@ export const products: Product[] = [
   // Stationery
   {
     id: 'p1',
-    categoryId: 'stationery',
+    categoryId: '4',
     name: 'Spiral Ruled Notebook',
     price: 60,
     quantity: '200 pages',
@@ -22,7 +23,7 @@ export const products: Product[] = [
   },
   {
     id: 'p2',
-    categoryId: 'stationery',
+    categoryId: '4',
     name: 'Smooth-Grip Ballpoint Pens',
     price: 45,
     quantity: 'Pack of 3',
@@ -30,7 +31,7 @@ export const products: Product[] = [
   },
   {
     id: 'p3',
-    categoryId: 'stationery',
+    categoryId: '4',
     name: 'Colour Pencils for Lab Diagrams',
     price: 120,
     quantity: 'Box of 12',
@@ -40,7 +41,7 @@ export const products: Product[] = [
   // Snacks & Drinks
   {
     id: 'p4',
-    categoryId: 'snacks',
+    categoryId: '5',
     name: 'Instant Coffee for Late-Night Study',
     price: 185,
     quantity: '100 g jar',
@@ -48,7 +49,7 @@ export const products: Product[] = [
   },
   {
     id: 'p5',
-    categoryId: 'snacks',
+    categoryId: '5',
     name: 'Mixed Fruit Juice',
     price: 110,
     quantity: '1 L',
@@ -56,7 +57,7 @@ export const products: Product[] = [
   },
   {
     id: 'p6',
-    categoryId: 'snacks',
+    categoryId: '5',
     name: 'Chilled Cola',
     price: 95,
     quantity: '1.25 L bottle',
@@ -64,7 +65,7 @@ export const products: Product[] = [
   },
   {
     id: 'p7',
-    categoryId: 'snacks',
+    categoryId: '5',
     name: 'Packaged Drinking Water',
     price: 20,
     quantity: '1 L bottle',
@@ -74,7 +75,7 @@ export const products: Product[] = [
   // Bottles & Tiffins
   {
     id: 'p8',
-    categoryId: 'bottles',
+    categoryId: '6',
     name: 'Steel Tiffin Box, 3 Tier',
     price: 299,
     quantity: '1 tiffin',
@@ -82,7 +83,7 @@ export const products: Product[] = [
   },
   {
     id: 'p9',
-    categoryId: 'bottles',
+    categoryId: '6',
     name: 'Matte Black Travel Mug',
     price: 349,
     quantity: '350 ml',
@@ -92,7 +93,7 @@ export const products: Product[] = [
   // Hostel Room
   {
     id: 'p10',
-    categoryId: 'room',
+    categoryId: '7',
     name: 'LED Study Desk Lamp',
     price: 649,
     quantity: '1 lamp',
@@ -100,7 +101,7 @@ export const products: Product[] = [
   },
   {
     id: 'p11',
-    categoryId: 'room',
+    categoryId: '7',
     name: 'Mini Desk Plant',
     price: 199,
     quantity: '1 pot',
@@ -108,7 +109,7 @@ export const products: Product[] = [
   },
   {
     id: 'p12',
-    categoryId: 'room',
+    categoryId: '7',
     name: 'Soft Tissue Box',
     price: 55,
     quantity: '100 pulls',
@@ -118,7 +119,7 @@ export const products: Product[] = [
   // Study Tech
   {
     id: 'p13',
-    categoryId: 'tech',
+    categoryId: '8',
     name: 'USB Wall Charger with Cable',
     price: 499,
     quantity: '1 set',
@@ -126,7 +127,7 @@ export const products: Product[] = [
   },
   {
     id: 'p14',
-    categoryId: 'tech',
+    categoryId: '8',
     name: 'Wireless Neckband Earphones',
     price: 1299,
     quantity: '1 pair',
@@ -136,7 +137,7 @@ export const products: Product[] = [
   // Sports Corner
   {
     id: 'p15',
-    categoryId: 'sports',
+    categoryId: '9',
     name: 'Feather Shuttlecocks',
     price: 350,
     quantity: 'Tube of 6',
@@ -144,7 +145,7 @@ export const products: Product[] = [
   },
   {
     id: 'p16',
-    categoryId: 'sports',
+    categoryId: '9',
     name: 'Practice Tennis Balls',
     price: 225,
     quantity: 'Pack of 3',
@@ -152,7 +153,7 @@ export const products: Product[] = [
   },
   {
     id: 'p17',
-    categoryId: 'sports',
+    categoryId: '9',
     name: 'Football, Size 5',
     price: 599,
     quantity: '1 ball',

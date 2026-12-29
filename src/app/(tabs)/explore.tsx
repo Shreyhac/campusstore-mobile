@@ -49,7 +49,7 @@ export default function ExploreScreen() {
         <Pressable
           style={styles.linkButton}
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'lab' } })}>
+          onPress={() => router.push({ pathname: '/category/[id]', params: { id: '10' } })}>
           <Text style={styles.linkText}>Open an empty category (Lab Supplies)</Text>
         </Pressable>
         <Pressable

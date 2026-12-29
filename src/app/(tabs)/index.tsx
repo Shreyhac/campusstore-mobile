@@ -1,11 +1,21 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
 import { colors } from '@/constants/colors';
-import { categories, Category } from '@/data/categories';
+import type { Category } from '@/types/category';
+
+import { supabase } from '../../../utils/supabase';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -13,6 +23,46 @@ export default function HomeScreen() {
   // A2: controlled search input. The text lives in state, and the TextInput shows that state.
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
+
+  // A9: categories come from Supabase. Without a client there is nothing to load, only an error to show.
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [errorMessage, setErrorMessage] = useState(
+    supabase ? '' : 'Supabase is not configured. Copy .env.example to .env and add your values.'
+  );
+
+  // A9: the empty dependency array means this runs once, when Home mounts.
+  useEffect(() => {
+    if (!supabase) return;
+
+    // Set to false on cleanup, so a late response cannot update a screen that is gone.
+    let active = true;
+
+    async function loadCategories(client: NonNullable<typeof supabase>) {
+      const { data, error, status } = await client
+        .from('category')
+        .select('id, name, image')
+        .order('id');
+      if (!active) return;
+
+      if (error) {
+        // Status 0 means the request never reached the server, so the raw message would not help anyone.
+        setErrorMessage(
+          status === 0 ? 'Check your internet connection, then reopen the app.' : error.message
+        );
+      } else {
+        // The database id is a number. Route params are strings, so we convert it here.
+        setCategories(data.map((row) => ({ id: String(row.id), name: row.name, image: row.image })));
+      }
+      setLoading(false);
+    }
+
+    loadCategories(supabase);
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // A3: a category tap now navigates to the dynamic category screen (A2 showed an Alert here).
   const handleCategoryPress = (category: Category) => {
@@ -72,12 +122,30 @@ export default function HomeScreen() {
           your hostel gate.
         </Text>
 
-        {/* A2: grid built from the categories array with map + a stable key */}
-        <View style={styles.grid}>
-          {categories.map((category) => (
-            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
-          ))}
-        </View>
+        {/* A9: exactly one of these shows: loading, error, empty catalogue or the grid */}
+        {loading ? (
+          <View style={styles.messageBox}>
+            <ActivityIndicator size="large" color={colors.navy} />
+            <Text style={styles.messageText}>Loading categories...</Text>
+          </View>
+        ) : errorMessage ? (
+          <View style={styles.messageBox} accessibilityRole="alert">
+            <Text style={[styles.messageTitle, styles.errorTitle]}>Could not load categories</Text>
+            <Text style={styles.messageText}>{errorMessage}</Text>
+          </View>
+        ) : categories.length === 0 ? (
+          <View style={styles.messageBox}>
+            <Text style={styles.messageTitle}>No categories yet</Text>
+            <Text style={styles.messageText}>The store has not added any categories. Check back soon.</Text>
+          </View>
+        ) : (
+          // A2: grid built with map + a stable key
+          <View style={styles.grid}>
+            {categories.map((category) => (
+              <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -176,6 +244,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
+  },
+  messageBox: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 24,
+    alignItems: 'center',
+  },
+  messageTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  errorTitle: {
+    color: colors.danger,
+  },
+  messageText: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.muted,
+    textAlign: 'center',
   },
   grid: {
     flexDirection: 'row',
