@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,9 +10,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import FloatingCartBar from '@/components/FloatingCartBar';
 import { colors } from '@/constants/colors';
 import type { Category } from '@/types/category';
 
@@ -66,12 +68,13 @@ export default function HomeScreen() {
 
   // A3: a category tap now navigates to the dynamic category screen (A2 showed an Alert here).
   const handleCategoryPress = (category: Category) => {
-    router.push({ pathname: '/category/[id]', params: { id: category.id } });
+    // A13: navigate, not push: a quick double tap must not open the category twice.
+    router.navigate({ pathname: '/category/[id]', params: { id: category.id } });
   };
 
   return (
     // A1: SafeAreaView keeps content clear of the notch and status bar.
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={safeEdges}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* A1: header with app identity */}
         <View style={styles.header}>
@@ -147,9 +150,15 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* A13: below the ScrollView, so the last category can always be reached */}
+      <FloatingCartBar />
     </SafeAreaView>
   );
 }
+
+// A13: on Android the tab navigator already keeps content above the tab bar. On iOS we do it here.
+const safeEdges: Edge[] = Platform.OS === 'ios' ? ['top', 'bottom'] : ['top'];
 
 const styles = StyleSheet.create({
   safeArea: {

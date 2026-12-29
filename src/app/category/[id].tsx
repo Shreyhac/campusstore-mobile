@@ -10,9 +10,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import FloatingCartBar from '@/components/FloatingCartBar';
 import ProductCard from '@/components/ProductCard';
 import { colors } from '@/constants/colors';
-import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 
@@ -79,7 +79,6 @@ export default function CategoryScreen() {
   // Read the id from the URL, e.g. /category/5 gives id = "5".
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const { cartItems } = useCart();
   const [result, setResult] = useState<LoadResult | null>(null);
 
   // A10: load again whenever the id in the route changes.
@@ -151,11 +150,6 @@ export default function CategoryScreen() {
                   {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}{' '}
                   available on campus
                 </Text>
-                {/* A11: temporary line for testing the shared cart. A13 replaces it with a cart bar. */}
-                <Text style={styles.itemCount}>
-                  Cart test: rows {cartItems.length}, units{' '}
-                  {cartItems.reduce((sum, item) => sum + item.count, 0)}
-                </Text>
               </View>
             }
             ListEmptyComponent={
@@ -186,6 +180,9 @@ export default function CategoryScreen() {
             </Pressable>
           </View>
         )}
+
+        {/* A13: below the list, so the last product can always be reached */}
+        <FloatingCartBar />
       </SafeAreaView>
     </>
   );

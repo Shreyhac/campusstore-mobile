@@ -39,7 +39,7 @@ Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emu
 
 | Shared cart | Empty category | Invalid category |
 |---|---|---|
-| ![Cart](docs/evidence/a12-after-navigation.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
+| ![Cart](docs/evidence/a13-category-bar.png) | ![Empty](docs/screenshots/06-empty-category.png) | ![Invalid](docs/screenshots/07-invalid-category.png) |
 
 ## Navigation flow
 
@@ -56,7 +56,8 @@ Root Stack  (src/app/_layout.tsx)
         └── unknown id (e.g. 999)   → separate "Category not found" view
 ```
 
-- Home calls `router.push({ pathname: '/category/[id]', params: { id: category.id } })`.
+- Home calls `router.navigate({ pathname: '/category/[id]', params: { id: category.id } })`. Unlike `push`, a quick double tap does not open the screen twice.
+- The cart bar on Home and the category screens opens `/cart`.
 - The category screen reads the id with `useLocalSearchParams<{ id: string }>()`.
 - The header title is `category?.name ?? 'Category'`.
 - The header back arrow (or Android Back) returns to the previous tab.
@@ -71,10 +72,12 @@ src/
       _layout.tsx          NativeTabs: Home + Explore
       index.tsx            Home: header, controlled search, category grid
       explore.tsx          About the app + a shortcut to the not-found state
+    cart.tsx               Cart screen (first version, the list comes in A14)
     category/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
     CategoryCard.tsx       Reusable category card (category + onPress props)
+    FloatingCartBar.tsx    Item count, total and View Cart. Hidden when the cart is empty
     ProductCard.tsx        Reusable product card: ADD, or minus / count / plus
   constants/
     colors.ts              Shared colour palette
@@ -168,7 +171,7 @@ CartProvider (one, around the root Stack)
    cartItems: [{ product, count }, ...]
         │ useCart()
         ├── ProductCard        → addToCart(product), decrementQuantity(id), getProductCount(id)
-        └── category/[id]      → temporary "Cart test" line, until A13
+        └── FloatingCartBar    → totalItems, totalAmount
 ```
 
 - **One cart for the whole app:** the provider is above every screen, so opening another category does not reset the cart. A provider inside the category screen would start again each time.
@@ -182,6 +185,12 @@ CartProvider (one, around the root Stack)
 - **ADD or − count +:** `ProductCard` shows ADD when `getProductCount(id)` is 0, and the selector otherwise. The count comes straight from the cart, so the card has no count state that could disagree with it.
 - **Down to zero:** `decrementQuantity` lowers the count with `map`, then `filter` removes the row at 0. An unknown id changes nothing.
 - **Layout:** the buttons sit below the price at full card width, so they are easy to tap on a small phone. ADD and the selector are the same size, so the card does not jump.
+
+### Cart bar and totals (A13)
+
+- **Totals are derived:** `totalItems` and `totalAmount` are worked out from `cartItems` with `reduce`. A second `useState` for the total could be forgotten in one update and then show a wrong price.
+- **Items, not rows:** two notebooks are one cart row but two items.
+- **Never covers content:** the bar sits below the list instead of on top of it, so the last product, the last category and the tabs stay reachable.
 
 **Known limitations**
 
@@ -301,6 +310,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 10](docs/evidence/assignment-10.md)
 - [Assignment 11](docs/evidence/assignment-11.md)
 - [Assignment 12](docs/evidence/assignment-12.md)
+- [Assignment 13](docs/evidence/assignment-13.md)
 
 ## Test scenarios
 
@@ -319,6 +329,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 | 11 | An image URL fails to load (e.g. no internet) | Card shows a placeholder instead of a broken image | ✅ (optional polish; seen when an image host refused a request) |
 | 12 | Turn off the internet and open a category | "Could not load this category" with advice, different from an empty category | ✅ |
 | 13 | Add a product or change a price in Supabase, then reopen the category | The change shows without editing the app | ✅ |
+| 14 | Add products, then remove them all | The bar shows items and total on Home and category screens, and disappears at zero | ✅ |
 
 Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 
@@ -338,6 +349,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-10` | Live products with server-side filtering, local data removed, separate loading, error, empty and not-found states, equal-width odd grid |
 | `assignment-11` | Shared cart with Context: `CartItem`, `CartProvider`, `useCart`, a real ADD action |
 | `assignment-12` | Quantity selector on the product card: minus, count and plus, with the row removed at zero |
+| `assignment-13` | Floating cart bar with derived totals, `/cart` route, double taps no longer open a screen twice |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

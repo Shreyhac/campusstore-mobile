@@ -49,7 +49,7 @@ export default function ExploreScreen() {
         <Pressable
           style={styles.linkButton}
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/category/[id]', params: { id: '999' } })}>
+          onPress={() => router.navigate({ pathname: '/category/[id]', params: { id: '999' } })}>
           <Text style={styles.linkText}>Open an invalid category (/category/999)</Text>
         </Pressable>
       </ScrollView>

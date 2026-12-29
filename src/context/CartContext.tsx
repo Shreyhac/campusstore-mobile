@@ -6,6 +6,8 @@ import type { Product } from '@/types/product';
 // A11: everything a screen can read from the cart or do with it.
 type CartContextValue = {
   cartItems: CartItem[];
+  totalItems: number;
+  totalAmount: number;
   addToCart: (product: Product) => void;
   decrementQuantity: (productId: string) => void;
   getProductCount: (productId: string) => number;
@@ -48,8 +50,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const getProductCount = (productId: string) =>
     cartItems.find((item) => item.product.id === productId)?.count ?? 0;
 
+  // A13: totals are worked out from cartItems each time, never stored in their own state.
+  // Two notebooks are one row but two items.
+  const totalItems = cartItems.reduce((sum, item) => sum + item.count, 0);
+  const totalAmount = cartItems.reduce((sum, item) => sum + item.product.price * item.count, 0);
+
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, decrementQuantity, getProductCount }}>
+    <CartContext.Provider
+      value={{ cartItems, totalItems, totalAmount, addToCart, decrementQuantity, getProductCount }}>
       {children}
     </CartContext.Provider>
   );
