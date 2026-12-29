@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-Students can browse, add products to a **shared cart** and change it on the cart screen. They can also create an account and sign in with Supabase Auth. Browsing needs no account. There is no checkout.
+Students can browse, add products to a **shared cart** and change it on the cart screen. They can also create an account, sign in with Supabase Auth and see their profile. Browsing needs no account. There is no checkout.
 
 All categories and products load live from **Supabase (PostgreSQL)**, so the shop can change its catalogue without a new version of the app.
 
@@ -58,7 +58,7 @@ Root Stack  (src/app/_layout.tsx)
 
 - Home calls `router.navigate({ pathname: '/category/[id]', params: { id: category.id } })`. Unlike `push`, a quick double tap does not open the screen twice.
 - The cart bar on Home and the category screens opens `/cart`.
-- The Account button on Home opens `/signup`. After a real sign in it is replaced by `/profile`, so Back goes to Home and not to the form.
+- The Account button on Home opens `/profile`. Without a session it is replaced by `/signup`, and after a real sign in `/signup` is replaced by `/profile`. So Back always goes to Home.
 - The category screen reads the id with `useLocalSearchParams<{ id: string }>()`.
 - The header title is `category?.name ?? 'Category'`.
 - The header back arrow (or Android Back) returns to the previous tab.
@@ -75,7 +75,7 @@ src/
       explore.tsx          About the app + a shortcut to the not-found state
     cart.tsx               Cart screen: list, total, Clear Cart, empty view
     signup.tsx             Account form: sign up and sign in
-    profile.tsx            Temporary page for signed-in users (A18 adds the details)
+    profile.tsx            Profile of the signed-in student, with loading and error views
     category/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
@@ -97,6 +97,8 @@ utils/
   supabase.ts              Supabase client, or null if .env is missing
   validateAccount.ts       Checks for the account form
   submitAccount.ts         Sends the form to Supabase Auth and returns a simple result
+  loadProfile.ts           Checks the session, then asks the server who the user is
+  profileFromUser.ts       Name, email, initials and date for the profile, with fallbacks
   formatPrice.ts           Prices (₹60, ₹12.50) and totals (₹130.00)
 database/
   schema.sql               Tables, constraints and RLS (A6)
@@ -243,16 +245,34 @@ CartProvider (one, around the root Stack)
 - **Passwords** go only to Supabase Auth, which stores a hash. They are not in our tables and not logged. The full name is saved as `full_name` in the user metadata.
 - **One request at a time:** the button, fields and mode switch are locked while sending. A ref also blocks a second tap that comes before the screen is redrawn.
 - **Leaving while waiting** never pulls the user to another screen.
-- **`/profile` checks for a session itself,** so opening it with a link does not get around the form.
 - **Email confirmation** is turned off only in the classroom Supabase project (Authentication → Sign In / Providers → User Signups → Confirm email), so that test accounts can sign in at once. Keep it on in a real app.
+
+## Profile (A18)
+
+`loadProfile()` works in two steps. `getSession` looks for a session on the phone. If there is one, `getUser` asks the server who it belongs to, because the copy on the phone could be old or changed.
+
+| Result | Meaning | What the screen shows |
+|---|---|---|
+| (none yet) | Still checking | A spinner and no personal details |
+| `ready` | The server confirmed the user | Initials, full name, email, member since, Go to Home |
+| `guest` | No session | The account form instead |
+| `expired` | The server does not accept the session | "Please sign in again", Sign In |
+| `offline` | No answer within 12 seconds | "Could not connect", Retry |
+| `failed` | The server has a problem | "Could not load your profile", Retry |
+| `notConfigured` | `.env` is missing | "Accounts are not set up", Go to Home |
+
+- **Old details never stay on screen:** Retry removes the old result before it checks again.
+- **Fallbacks:** without a name it shows "CampusStore student", and without a date "Not available".
+- **Safe to show, not safe to trust:** users can change their own `user_metadata`, so the name is only for display. It must never decide what someone may do.
+- **The screen check is only for convenience.** It hides a page. The data itself is protected by the RLS policies in the database.
 
 **Known limitations**
 
 - Product photos come from other websites (DummyJSON and Flickr). If one is removed or blocked, the card shows "No image".
 - If a price changes in the database, a product already in the cart keeps its old price until it is added again from its category.
 - React Native's `Alert` does not work in the web version, so Clear Cart only works on Android and iOS.
-- The session is only kept in memory on a phone, so closing the app signs the user out. The Account button always opens the form, even when signed in.
-- An error screen has no retry button yet: go back and open the category again. On Home, reopen the app.
+- The session is only kept in memory on a phone, so closing the app signs the user out. There is no logout button yet.
+- The catalogue error screens have no retry button yet: go back and open the category again. On Home, reopen the app.
 
 ## Backend (Supabase)
 
@@ -372,6 +392,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 15](docs/evidence/assignment-15.md): regression matrix
 - [Assignment 16](docs/evidence/assignment-16.md)
 - [Assignment 17](docs/evidence/assignment-17.md)
+- [Assignment 18](docs/evidence/assignment-18.md)
 
 ## Test scenarios
 
@@ -416,6 +437,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-15` | Regression matrix, double-tap and changed-price fixes, larger buttons, headings for screen readers, cart documentation |
 | `assignment-16` | Account form with sign-up and sign-in modes, validation, masked passwords, keyboard handling |
 | `assignment-17` | Supabase Auth: sign up with the full name, sign in, session check, one request at a time, short error messages |
+| `assignment-18` | Protected profile: session check, server-confirmed user, safe fallbacks, separate error views with Retry or Sign In |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

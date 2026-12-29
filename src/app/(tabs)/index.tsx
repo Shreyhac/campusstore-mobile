@@ -82,9 +82,9 @@ export default function HomeScreen() {
             <Text style={styles.appName} accessibilityRole="header">
               CampusStore
             </Text>
-            {/* A16: opens the account form */}
+            {/* A18: opens the profile. Guests are sent on to the account form. */}
             <Pressable
-              onPress={() => router.navigate('/signup')}
+              onPress={() => router.navigate('/profile')}
               accessibilityRole="button"
               accessibilityLabel="Account"
               style={({ pressed }) => [styles.accountButton, pressed && styles.accountButtonPressed]}>
