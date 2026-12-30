@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
+
+import { supabase } from '../../utils/supabase';
 
 // A11: everything a screen can read from the cart or do with it.
 type CartContextValue = {
@@ -21,6 +23,23 @@ const CartContext = createContext<CartContextValue | null>(null);
 // A11: holds the one and only cart. It wraps the root Stack, so changing screens does not reset it.
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+
+  // A19: the next account must not see this shopper's cart. Listening here covers every way out:
+  // the logout button, a session that ended, and signing in as someone else without logging out.
+  // A guest who signs in keeps the cart.
+  useEffect(() => {
+    if (!supabase) return;
+
+    let shopperId: string | null = null;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextId = session?.user.id ?? null;
+      const isOtherShopper = shopperId !== null && nextId !== shopperId;
+      if (event === 'SIGNED_OUT' || isOtherShopper) setCartItems([]);
+      shopperId = nextId;
+    });
+
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   const addToCart = (product: Product) => {
     // The function form always gets the newest cart, so quick repeated taps are all counted.

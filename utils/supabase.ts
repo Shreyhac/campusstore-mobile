@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 
 // A9: the two public values from .env (see .env.example).
 // Only the publishable key belongs here, never the secret/service-role key.
@@ -22,6 +24,14 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
 
 // A10: settings for a phone that can lose its connection while the app is open.
 const options = {
+  // A19: the SDK saves the session itself, so a student stays signed in after closing the app.
+  // Phones need AsyncStorage for that. A browser already has its own storage.
+  auth: {
+    ...(Platform.OS === 'web' ? {} : { storage: AsyncStorage }),
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false,
+  },
   // Give up after 10 seconds and do not retry, so a screen never keeps loading for long.
   db: { timeout: TIMEOUT_MS, retry: false },
   // Use a new connection for each request. A reused one can be dead after the internet drops.

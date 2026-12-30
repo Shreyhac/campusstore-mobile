@@ -2,7 +2,7 @@
 
 A mobile app for browsing campus essentials (stationery, snacks, bottles and tiffins, hostel-room gear, study tech and sports items), built with **Expo + React Native + TypeScript + Expo Router**.
 
-Students can browse, add products to a **shared cart** and change it on the cart screen. They can also create an account, sign in with Supabase Auth and see their profile. Browsing needs no account. There is no checkout.
+Students can browse, add products to a **shared cart** and change it on the cart screen. They can also create an account, sign in with Supabase Auth, see their profile and log out. They stay signed in after closing the app. Browsing needs no account. There is no checkout.
 
 All categories and products load live from **Supabase (PostgreSQL)**, so the shop can change its catalogue without a new version of the app.
 
@@ -75,7 +75,7 @@ src/
       explore.tsx          About the app + a shortcut to the not-found state
     cart.tsx               Cart screen: list, total, Clear Cart, empty view
     signup.tsx             Account form: sign up and sign in
-    profile.tsx            Profile of the signed-in student, with loading and error views
+    profile.tsx            Profile of the signed-in student, with loading and error views and Log Out
     category/
       [id].tsx             Dynamic category screen: loads one category and its products
   components/
@@ -98,6 +98,7 @@ utils/
   validateAccount.ts       Checks for the account form
   submitAccount.ts         Sends the form to Supabase Auth and returns a simple result
   loadProfile.ts           Checks the session, then asks the server who the user is
+  signOut.ts               Logs out this phone and says how it ended
   profileFromUser.ts       Name, email, initials and date for the profile, with fallbacks
   formatPrice.ts           Prices (₹60, ₹12.50) and totals (₹130.00)
 database/
@@ -266,12 +267,40 @@ CartProvider (one, around the root Stack)
 - **Safe to show, not safe to trust:** users can change their own `user_metadata`, so the name is only for display. It must never decide what someone may do.
 - **The screen check is only for convenience.** It hides a page. The data itself is protected by the RLS policies in the database.
 
+## Staying signed in and logging out (A19)
+
+- **Staying signed in:** the Supabase client saves its own session with AsyncStorage (`persistSession`). The app never saves a password, a token or an "is logged in" value itself. After a restart the profile still asks the server who the user is.
+- **Renewing:** a session is renewed about every hour. The root layout listens to `AppState`, and renews only while the app is on the screen.
+- **Log Out** uses the `local` scope, so only this phone is signed out. The button is locked while it works.
+- **Checking again:** the profile uses `useFocusEffect`. It checks the session every time it comes to the front, and forgets the details when it is left.
+
+| Logout ends with | What happened | What the student sees |
+|---|---|---|
+| `signedOut` | Phone and server both know | The account form |
+| `signedOutHere` | Removed from the phone, but the server could not be reached | The account form with a message that says so |
+| `failed` | The session is still on the phone | An error on the profile. Nothing claims to be logged out |
+
+### Session and cart are different
+
+| | Session | Cart |
+|---|---|---|
+| Where | AsyncStorage on the phone | Memory only (React state) |
+| After closing the app | Still there | Empty |
+| After logging out | Removed | Emptied |
+| When another account signs in | Replaced | Emptied |
+| When a guest signs in | Created | Kept |
+
+`CartProvider` listens to the auth changes, so the cart is also emptied when a session ends by itself or when someone signs in without logging out first.
+
+**Not enough for a real shop:** AsyncStorage is not encrypted, so someone with full access to the phone could read the session. A production app should keep it in encrypted storage (for example with a key in `expo-secure-store`), keep email confirmation on, and add limits against password guessing.
+
 **Known limitations**
 
 - Product photos come from other websites (DummyJSON and Flickr). If one is removed or blocked, the card shows "No image".
 - If a price changes in the database, a product already in the cart keeps its old price until it is added again from its category.
 - React Native's `Alert` does not work in the web version, so Clear Cart only works on Android and iOS.
-- The session is only kept in memory on a phone, so closing the app signs the user out. There is no logout button yet.
+- The cart is not saved, so closing the app empties it.
+- After a logout without internet, the server learns nothing. The old session is gone from the phone, but stays valid on the server until it ends there.
 - The catalogue error screens have no retry button yet: go back and open the category again. On Home, reopen the app.
 
 ## Backend (Supabase)
@@ -393,6 +422,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 16](docs/evidence/assignment-16.md)
 - [Assignment 17](docs/evidence/assignment-17.md)
 - [Assignment 18](docs/evidence/assignment-18.md)
+- [Assignment 19](docs/evidence/assignment-19.md)
 
 ## Test scenarios
 
@@ -438,6 +468,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-16` | Account form with sign-up and sign-in modes, validation, masked passwords, keyboard handling |
 | `assignment-17` | Supabase Auth: sign up with the full name, sign in, session check, one request at a time, short error messages |
 | `assignment-18` | Protected profile: session check, server-confirmed user, safe fallbacks, separate error views with Retry or Sign In |
+| `assignment-19` | Saved session with AsyncStorage, renewal only while the app is open, Log Out, cart emptied between accounts |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

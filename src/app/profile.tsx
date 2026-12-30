@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +7,7 @@ import { colors } from '@/constants/colors';
 
 import { loadProfile, type ProfileResult } from '../../utils/loadProfile';
 import type { Profile } from '../../utils/profileFromUser';
+import { signOut } from '../../utils/signOut';
 
 // A18: shows the signed-in student. Guests are sent to the account form.
 // This is only for convenience. What someone may read or change is decided by RLS in the database.
@@ -14,29 +15,64 @@ export default function ProfileScreen() {
   const router = useRouter();
   // null means still checking. A new check starts from null, so old details never stay on screen.
   const [result, setResult] = useState<ProfileResult | null>(null);
-  const [attempt, setAttempt] = useState(1);
+  // Every check gets a number. Only the newest one may update the screen.
+  const latestCheckRef = useRef(0);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  // Two fast taps can both arrive before the button is redrawn. The ref blocks the second one.
+  const signingOutRef = useRef(false);
+  const isInFrontRef = useRef(false);
 
-  useEffect(() => {
-    // Set to false on cleanup, so a late answer cannot update a screen that is gone.
-    let active = true;
-
-    loadProfile().then((loaded) => {
-      if (!active) return;
-      if (loaded.status === 'guest') router.replace('/signup');
-      else setResult(loaded);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [attempt, router]);
-
-  const retry = () => {
+  const checkProfile = useCallback(async () => {
+    latestCheckRef.current += 1;
+    const thisCheck = latestCheckRef.current;
     setResult(null);
-    setAttempt((current) => current + 1);
-  };
+
+    const loaded = await loadProfile();
+    if (thisCheck !== latestCheckRef.current) return;
+    if (loaded.status === 'guest') router.replace('/signup');
+    else setResult(loaded);
+  }, [router]);
+
+  // A19: useFocusEffect, not useEffect, so coming back to this screen checks the session again.
+  useFocusEffect(
+    useCallback(() => {
+      isInFrontRef.current = true;
+      checkProfile();
+      return () => {
+        isInFrontRef.current = false;
+        // Leaving: ignore a late answer, and forget the details. Someone else may sign in meanwhile.
+        latestCheckRef.current += 1;
+        setResult(null);
+      };
+    }, [checkProfile])
+  );
 
   const goHome = () => router.dismissTo('/');
+
+  const handleSignOut = async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setIsSigningOut(true);
+    setSignOutError('');
+
+    const outcome = await signOut();
+    signingOutRef.current = false;
+    setIsSigningOut(false);
+    // Another screen is in front now. This one checks the session again when it comes back.
+    if (!isInFrontRef.current) return;
+
+    if (outcome === 'failed') {
+      setSignOutError('Could not log out. You are still signed in. Please try again.');
+      return;
+    }
+
+    // CartProvider empties the cart as soon as the session is gone.
+    setResult(null);
+    router.replace(
+      outcome === 'signedOut' ? '/signup' : { pathname: '/signup', params: { notice: 'offline' } }
+    );
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -50,6 +86,18 @@ export default function ProfileScreen() {
           <>
             <ProfileCard profile={result.profile} />
             <ActionButton label="Go to Home" onPress={goHome} />
+            <ActionButton
+              label={isSigningOut ? 'Logging out...' : 'Log Out'}
+              onPress={handleSignOut}
+              disabled={isSigningOut}
+              secondary
+            />
+            {signOutError !== '' && (
+              <Text style={styles.error} accessibilityLiveRegion="polite">
+                {signOutError}
+              </Text>
+            )}
+            <Text style={styles.text}>Logging out also empties your cart.</Text>
           </>
         ) : result.status === 'expired' ? (
           <ProblemView title="Please sign in again" text="Your session has ended.">
@@ -68,7 +116,7 @@ export default function ProfileScreen() {
                 ? 'Check your internet and try again.'
                 : 'Something went wrong. Please try again.'
             }>
-            <ActionButton label="Retry" onPress={retry} />
+            <ActionButton label="Retry" onPress={checkProfile} />
             <ActionButton label="Go to Home" onPress={goHome} secondary />
           </ProblemView>
         )}
@@ -126,17 +174,20 @@ type ActionButtonProps = {
   label: string;
   onPress: () => void;
   secondary?: boolean;
+  disabled?: boolean;
 };
 
-function ActionButton({ label, onPress, secondary = false }: ActionButtonProps) {
+function ActionButton({ label, onPress, secondary = false, disabled = false }: ActionButtonProps) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
+      accessibilityState={{ disabled, busy: disabled }}
       style={({ pressed }) => [
         styles.button,
         secondary && styles.buttonSecondary,
-        pressed && styles.pressed,
+        (pressed || disabled) && styles.pressed,
       ]}>
       <Text style={[styles.buttonText, secondary && styles.buttonTextSecondary]}>{label}</Text>
     </Pressable>
@@ -213,6 +264,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     color: colors.muted,
+  },
+  error: {
+    marginTop: 12,
+    fontSize: 14,
+    textAlign: 'center',
+    color: colors.danger,
   },
   button: {
     marginTop: 16,

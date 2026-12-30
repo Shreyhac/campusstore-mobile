@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,6 +22,9 @@ import {
   type AccountValues,
 } from '../../utils/validateAccount';
 
+const OFFLINE_LOGOUT =
+  'You are logged out on this phone. There was no connection, so the server was not told.';
+
 const emptyValues: AccountValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
 // A16: one screen for new and returning students. The mode decides which fields are shown.
@@ -31,7 +34,9 @@ export default function SignupScreen() {
   const [mode, setMode] = useState<AccountMode>('signup');
   const [values, setValues] = useState<AccountValues>(emptyValues);
   const [errors, setErrors] = useState<AccountErrors>({});
-  const [message, setMessage] = useState('');
+  // A19: set by the profile when the phone is logged out but the server could not be reached.
+  const { notice } = useLocalSearchParams<{ notice?: string }>();
+  const [message, setMessage] = useState(notice === 'offline' ? OFFLINE_LOGOUT : '');
   const [isSending, setIsSending] = useState(false);
   // Two fast taps can both arrive before the button is redrawn. The ref blocks the second one.
   const sendingRef = useRef(false);
