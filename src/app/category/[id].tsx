@@ -12,11 +12,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FloatingCartBar from '@/components/FloatingCartBar';
 import ProductCard from '@/components/ProductCard';
+import RetryButton from '@/components/RetryButton';
 import { colors } from '@/constants/colors';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 
-import { supabase } from '../../../utils/supabase';
+import { catalogue } from '../../../utils/supabase';
 
 // A10: everything one load gives us. `id` records which category the result belongs to.
 type LoadResult = {
@@ -29,7 +30,7 @@ type LoadResult = {
 async function loadCategory(id: string): Promise<LoadResult> {
   const result: LoadResult = { id, category: null, products: [], errorMessage: '' };
 
-  if (!supabase) {
+  if (!catalogue) {
     result.errorMessage = 'Supabase is not configured. Copy .env.example to .env and add your values.';
     return result;
   }
@@ -40,9 +41,9 @@ async function loadCategory(id: string): Promise<LoadResult> {
   // The two queries do not depend on each other, so Promise.all runs them at the same time.
   const [categoryResponse, productsResponse] = await Promise.all([
     // maybeSingle: one row, or null if the category does not exist.
-    supabase.from('category').select('id, name, image').eq('id', id).maybeSingle(),
+    catalogue.from('category').select('id, name, image').eq('id', id).maybeSingle(),
     // eq: the server filters, so only this category's products are sent to the phone.
-    supabase
+    catalogue
       .from('products')
       .select('id, name, image, category_id, quantity, price')
       .eq('category_id', id)
@@ -54,7 +55,7 @@ async function loadCategory(id: string): Promise<LoadResult> {
     // Status 0 means the request never reached the server.
     result.errorMessage =
       failed.status === 0
-        ? 'Check your internet connection, then open this category again.'
+        ? 'Check your internet connection and try again.'
         : failed.error.message;
     return result;
   }
@@ -80,8 +81,9 @@ export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [result, setResult] = useState<LoadResult | null>(null);
+  const [attempt, setAttempt] = useState(1);
 
-  // A10: load again whenever the id in the route changes.
+  // A10: load again whenever the id in the route changes. A20: or when Retry raises the attempt number.
   useEffect(() => {
     // Set to false on cleanup, so a slow response for an old id is ignored.
     let active = true;
@@ -93,7 +95,13 @@ export default function CategoryScreen() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, attempt]);
+
+  // A20: without a result the screen shows the spinner again.
+  const handleRetry = () => {
+    setResult(null);
+    setAttempt((current) => current + 1);
+  };
 
   // A result for a different id is out of date, so it counts as still loading.
   const current = result?.id === id ? result : null;
@@ -128,9 +136,13 @@ export default function CategoryScreen() {
             <Text style={styles.centeredText}>Loading products...</Text>
           </View>
         ) : current.errorMessage ? (
-          <View style={styles.centered} accessibilityRole="alert">
-            <Text style={styles.notFoundTitle}>Could not load this category</Text>
-            <Text style={styles.centeredText}>{current.errorMessage}</Text>
+          <View style={styles.centered}>
+            <View accessibilityRole="alert">
+              <Text style={styles.notFoundTitle}>Could not load this category</Text>
+              <Text style={styles.centeredText}>{current.errorMessage}</Text>
+            </View>
+            {/* Without .env a retry cannot help, so there is no button. */}
+            {catalogue && <RetryButton label="Retry loading this category" onPress={handleRetry} />}
           </View>
         ) : category ? (
           // A5: FlatList renders the products in two columns.
@@ -253,6 +265,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 22,
     fontWeight: '700',
+    textAlign: 'center',
     color: colors.danger,
   },
   centeredText: {

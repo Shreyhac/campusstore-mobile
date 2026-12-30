@@ -14,10 +14,11 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
 import FloatingCartBar from '@/components/FloatingCartBar';
+import RetryButton from '@/components/RetryButton';
 import { colors } from '@/constants/colors';
 import type { Category } from '@/types/category';
 
-import { supabase } from '../../../utils/supabase';
+import { catalogue } from '../../../utils/supabase';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -28,19 +29,20 @@ export default function HomeScreen() {
 
   // A9: categories come from Supabase. Without a client there is nothing to load, only an error to show.
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(supabase !== null);
+  const [loading, setLoading] = useState(catalogue !== null);
   const [errorMessage, setErrorMessage] = useState(
-    supabase ? '' : 'Supabase is not configured. Copy .env.example to .env and add your values.'
+    catalogue ? '' : 'Supabase is not configured. Copy .env.example to .env and add your values.'
   );
+  const [attempt, setAttempt] = useState(1);
 
-  // A9: the empty dependency array means this runs once, when Home mounts.
+  // A9: runs when Home mounts. A20: runs again when Retry raises the attempt number.
   useEffect(() => {
-    if (!supabase) return;
+    if (!catalogue) return;
 
     // Set to false on cleanup, so a late response cannot update a screen that is gone.
     let active = true;
 
-    async function loadCategories(client: NonNullable<typeof supabase>) {
+    async function loadCategories(client: NonNullable<typeof catalogue>) {
       const { data, error, status } = await client
         .from('category')
         .select('id, name, image')
@@ -50,7 +52,7 @@ export default function HomeScreen() {
       if (error) {
         // Status 0 means the request never reached the server, so the raw message would not help anyone.
         setErrorMessage(
-          status === 0 ? 'Check your internet connection, then reopen the app.' : error.message
+          status === 0 ? 'Check your internet connection and try again.' : error.message
         );
       } else {
         // The database id is a number. Route params are strings, so we convert it here.
@@ -59,12 +61,19 @@ export default function HomeScreen() {
       setLoading(false);
     }
 
-    loadCategories(supabase);
+    loadCategories(catalogue);
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+
+  // A20: back to the spinner, then load again. The spinner replaces the button, so it cannot be tapped twice.
+  const handleRetry = () => {
+    setErrorMessage('');
+    setLoading(true);
+    setAttempt((current) => current + 1);
+  };
 
   // A3: a category tap now navigates to the dynamic category screen (A2 showed an Alert here).
   const handleCategoryPress = (category: Category) => {
@@ -144,9 +153,13 @@ export default function HomeScreen() {
             <Text style={styles.messageText}>Loading categories...</Text>
           </View>
         ) : errorMessage ? (
-          <View style={styles.messageBox} accessibilityRole="alert">
-            <Text style={[styles.messageTitle, styles.errorTitle]}>Could not load categories</Text>
-            <Text style={styles.messageText}>{errorMessage}</Text>
+          <View style={styles.messageBox}>
+            <View accessibilityRole="alert">
+              <Text style={[styles.messageTitle, styles.errorTitle]}>Could not load categories</Text>
+              <Text style={styles.messageText}>{errorMessage}</Text>
+            </View>
+            {/* Without .env a retry cannot help, so there is no button. */}
+            {catalogue && <RetryButton label="Retry loading categories" onPress={handleRetry} />}
           </View>
         ) : categories.length === 0 ? (
           <View style={styles.messageBox}>
@@ -300,6 +313,7 @@ const styles = StyleSheet.create({
   messageTitle: {
     fontSize: 17,
     fontWeight: '700',
+    textAlign: 'center',
     color: colors.text,
   },
   errorTitle: {

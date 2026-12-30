@@ -46,14 +46,17 @@ Scan the QR code with **Expo Go** (Android/iOS), or press `a` for an Android emu
 ```text
 Root Stack  (src/app/_layout.tsx)
 ├── (tabs)  – native tab bar, no Stack header   (src/app/(tabs)/_layout.tsx)
-│   ├── Home     (index.tsx)    ── tap a category card ──┐
+│   ├── Home     (index.tsx)    ── tap a category card ──┐      Account button ──► profile
 │   └── Explore  (explore.tsx)  ── "invalid" link ───────┤
 │                                                        ▼
-└── category/[id]  – ONE dynamic screen for every category, pushed on top of the tabs
-        ├── loading, or an error    → spinner, or "Could not load this category"
-        ├── valid id with products  → 2-column FlatList of ProductCards
-        ├── valid id, 0 products    → ListEmptyComponent ("Nothing here yet")
-        └── unknown id (e.g. 999)   → separate "Category not found" view
+├── category/[id]  – ONE dynamic screen for every category, pushed on top of the tabs
+│       ├── loading, or an error    → spinner, or "Could not load this category" with Retry
+│       ├── valid id with products  → 2-column FlatList of ProductCards
+│       ├── valid id, 0 products    → ListEmptyComponent ("Nothing here yet")
+│       └── unknown id (e.g. 999)   → separate "Category not found" view
+├── cart           – opened from the cart bar
+├── profile        – signed-in students only. Guests are sent to signup
+└── signup         – sign up or sign in. After a real sign in: profile
 ```
 
 - Home calls `router.navigate({ pathname: '/category/[id]', params: { id: category.id } })`. Unlike `push`, a quick double tap does not open the screen twice.
@@ -85,6 +88,7 @@ src/
     FormField.tsx          Label, input and error text
     ProductCard.tsx        Reusable product card: ADD, or the quantity selector
     QuantitySelector.tsx   Minus / count / plus, used by ProductCard and CartRow
+    RetryButton.tsx        Retry under a loading error
   constants/
     colors.ts              Shared colour palette
   context/
@@ -94,7 +98,7 @@ src/
     category.ts            Category type
     product.ts             Product type
 utils/
-  supabase.ts              Supabase client, or null if .env is missing
+  supabase.ts              Two clients: catalogue (guest) and accounts. null if .env is missing
   validateAccount.ts       Checks for the account form
   submitAccount.ts         Sends the form to Supabase Auth and returns a simple result
   loadProfile.ts           Checks the session, then asks the server who the user is
@@ -108,7 +112,7 @@ database/
   queries.sql              Stock-listing queries and one targeted update (A7)
   permissions.sql          Read-only grants and policies (A8)
 postman/                   Data API requests, without keys (A8)
-docs/evidence/             Test results for each backend milestone
+docs/evidence/             Test results for each milestone since A6
 docs/screenshots/          Screenshots used in this README
 ```
 
@@ -137,26 +141,36 @@ export type Product = {
 
 ## Architecture
 
-```text
-Screens (Home, category/[id])
-   │  supabase.from(...).select(...)
-utils/supabase.ts  ── publishable key ──►  Supabase Data API  ──►  PostgreSQL
-                                           grants + RLS: read only
+```mermaid
+flowchart LR
+    subgraph App
+        Screens["Home, category"] -->|load| C1["catalogue client: always a guest"]
+        Account["signup, profile"] -->|sign up, sign in, log out| C2["supabase client: session"]
+        C2 <-->|saves the session| AS[("AsyncStorage")]
+        Cart["CartProvider: cart in memory"] <-->|useCart| Screens
+        Cart <-->|useCart| CartScreen["cart"]
+        C2 -->|signed out or other user: empty the cart| Cart
+    end
+    C1 -->|publishable key| API["Data API: grants + RLS, read only"] --> DB[("PostgreSQL")]
+    C2 -->|publishable key| Auth["Supabase Auth"]
 ```
+
+**Two clients (A20):** the accounts client holds back every request while it renews an old session. With a slow login service, Home then showed only a spinner. The catalogue is public, so it has its own client that does not know the session. Signed-in students read the same catalogue as guests.
 
 There is no local copy of the catalogue. If a request fails, the app shows an error, never old or made-up products.
 
 ## Live categories (A9)
 
 ```text
-Home mounts → useEffect (runs once) → supabase.from('category').select('id, name, image')
+Home mounts → useEffect (once, or again after Retry) → catalogue.from('category').select('id, name, image')
                                               │
-        loading ── error ── empty catalogue ── grid of CategoryCards
+        loading ── error + Retry ── empty catalogue ── grid of CategoryCards
 ```
 
 - **One state at a time:** Home shows a spinner while loading, then the grid, an error message, or "No categories yet". An error never looks like an empty shop, and the app never falls back to local categories.
 - **Ids:** the database id is a number and route params are strings, so Home converts it with `String(row.id)`.
 - **Cleanup:** the effect sets `active = false` when Home unmounts, so a late response cannot update a screen that is gone.
+- **Retry (A20):** the error has a Retry button. It raises an `attempt` number that the effect depends on, so the effect runs again. The category screen does the same.
 - **Missing `.env`:** `utils/supabase.ts` exports `null` and Home shows what to do, instead of crashing.
 
 ## Live products (A10)
@@ -164,7 +178,7 @@ Home mounts → useEffect (runs once) → supabase.from('category').select('id, 
 ```text
 route id changes → useEffect([id]) → Promise.all([ one category (maybeSingle), its products (eq) ])
                                               │
-     loading ── error ── not found ── empty category ── 2-column grid
+     loading ── error + Retry ── not found ── empty category ── 2-column grid
 ```
 
 - **Filtering on the server:** `.eq('category_id', id)` makes the database return only this category's products. `maybeSingle()` returns one category, or `null` if the id does not exist.
@@ -234,6 +248,17 @@ CartProvider (one, around the root Stack)
 
 ## Sign up and sign in (A17)
 
+```mermaid
+stateDiagram-v2
+    [*] --> Guest: no saved session
+    [*] --> SignedIn: saved session, confirmed by the server
+    Guest --> Guest: wrong password, offline, or email not confirmed
+    Guest --> SignedIn: sign up or sign in returns a session
+    SignedIn --> Guest: Log Out, or the session has ended
+    note right of Guest: can browse and use the cart
+    note right of SignedIn: also sees the profile
+```
+
 `submitAccount(mode, values)` calls `supabase.auth.signUp` or `signInWithPassword` and returns one of three results:
 
 | Result | When | What the screen does |
@@ -301,7 +326,8 @@ CartProvider (one, around the root Stack)
 - React Native's `Alert` does not work in the web version, so Clear Cart only works on Android and iOS.
 - The cart is not saved, so closing the app empties it.
 - After a logout without internet, the server learns nothing. The old session is gone from the phone, but stays valid on the server until it ends there.
-- The catalogue error screens have no retry button yet: go back and open the category again. On Home, reopen the app.
+- There is no checkout, order or payment, and the search on Home does not filter yet.
+- Not tested on iOS, or in a full session with a screen reader turned on.
 
 ## Backend (Supabase)
 
@@ -351,6 +377,7 @@ Use your own Supabase development project, and run these in the SQL Editor in th
 4. Add one product by hand (see below).
 5. `database/queries.sql`: one query at a time.
 6. `database/permissions.sql`: step by step, makes the catalogue read-only for app users.
+7. For classroom testing only: turn off Confirm email (Authentication → Sign In / Providers → User Signups). With it on, sign up asks the student to confirm the email first.
 
 The database password and the secret/service-role key are never stored in this repository.
 
@@ -423,6 +450,7 @@ The collection contains no URL or key. Do not export or commit the environment.
 - [Assignment 17](docs/evidence/assignment-17.md)
 - [Assignment 18](docs/evidence/assignment-18.md)
 - [Assignment 19](docs/evidence/assignment-19.md)
+- [Assignment 20](docs/evidence/assignment-20.md): complete flow, permissions for both roles, fresh setup
 
 ## Test scenarios
 
@@ -443,8 +471,28 @@ The collection contains no URL or key. Do not export or commit the environment.
 | 13 | Add a product or change a price in Supabase, then reopen the category | The change shows without editing the app | ✅ |
 | 14 | Add products, then remove them all | The bar shows items and total on Home and category screens, and disappears at zero | ✅ |
 | 15 | Open the cart, change counts, remove a product, clear the cart | Totals follow every change. Clear asks first. The empty view shows Start Shopping | ✅ |
+| 16 | Start offline, reconnect, tap **Retry** on Home and on a category | The grid loads, and the cart is kept | ✅ |
+| 17 | Remove `.env` and restart with `npx expo start -c` | Each screen says what to set up, no crash | ✅ |
+| 18 | Sign in with a wrong password | "Wrong email or password.", still a guest | ✅ |
+| 19 | Sign up while Confirm email is on | "You are not signed in yet", no profile | ✅ (with a stand-in server) |
+| 20 | Fill the cart as a guest, then sign in | Profile opens, cart is kept | ✅ |
+| 21 | Close and reopen the app | Still signed in, cart is empty | ✅ |
+| 22 | Log out, then sign in as another student | Empty cart, only the second student's details | ✅ |
+| 23 | Write to the catalogue as a guest and as a signed-in student | Both refused (`42501`), reading works | ✅ |
+| 24 | Reopen with an old session while the login service does not answer | The catalogue still loads | ✅ (with a stand-in server) |
 
 Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
+
+## Final demo (60 to 90 seconds)
+
+1. As a guest, open two categories, add products and change a count in the cart.
+2. Tap Account, sign in with a wrong password, then with the right one.
+3. On the profile, go to Home: the cart is still there.
+4. Close and reopen the app: still signed in.
+5. Log out: the cart is empty, and Back does not show the profile.
+6. Airplane mode, open a category, reconnect, Retry.
+
+Use a made-up account, and do not show the password, `.env` or the Supabase keys.
 
 ## Milestone summary
 
@@ -469,6 +517,7 @@ Tested on an Android emulator (Pixel 9, Android 15) with Expo Go, SDK 58.
 | `assignment-17` | Supabase Auth: sign up with the full name, sign in, session check, one request at a time, short error messages |
 | `assignment-18` | Protected profile: session check, server-confirmed user, safe fallbacks, separate error views with Retry or Sign In |
 | `assignment-19` | Saved session with AsyncStorage, renewal only while the app is open, Log Out, cart emptied between accounts |
+| `assignment-20` | Separate guest client for the catalogue, Retry on Home and category errors, permissions checked for both roles, fresh-setup test, state diagram |
 
 Comments in the code are tagged with the milestone number (`A1`, `A2`, ...) to show which milestone each part belongs to.
 

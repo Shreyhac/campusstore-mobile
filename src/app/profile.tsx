@@ -105,7 +105,9 @@ export default function ProfileScreen() {
             <ActionButton label="Go to Home" onPress={goHome} secondary />
           </ProblemView>
         ) : result.status === 'notConfigured' ? (
-          <ProblemView title="Accounts are not set up" text="You can still browse and fill your cart.">
+          <ProblemView
+            title="Accounts are not set up"
+            text="Copy .env.example to .env and add your values.">
             <ActionButton label="Go to Home" onPress={goHome} />
           </ProblemView>
         ) : (
